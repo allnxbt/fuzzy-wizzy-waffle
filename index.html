@@ -416,6 +416,106 @@ function setStyle(a) {
 }
 setStyle(true);
 
+/* ------------------------------------------------------------------ ANIME v2: anatomy, volume, finish */
+const TOON = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp, ...o });
+function inked(geo, mat, parent, ink = 1.06) {
+  const m = new THREE.Mesh(geo, mat); m.castShadow = true; parent.add(m); animeParts.push(m);
+  const o = new THREE.Mesh(geo, inkMat); o.scale.setScalar(ink); m.add(o);
+  return m;
+}
+// shell sides: two moulded halves meeting at an inked seam
+function sideTex(vertical) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
+  const gr = vertical ? g.createLinearGradient(0, 0, 256, 0) : g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#c4cfdb'); gr.addColorStop(.18, '#eef3f8'); gr.addColorStop(.47, '#d9e2ec');
+  gr.addColorStop(.53, '#d1dbe6'); gr.addColorStop(.82, '#eef3f8'); gr.addColorStop(1, '#b8c4d2');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#2a2e36';
+  if (vertical) { g.fillRect(126, 0, 4, 256); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(40, 0, 3, 256); g.fillRect(170, 0, 2, 256); }
+  else { g.fillRect(0, 126, 256, 4); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 40, 256, 3); g.fillRect(0, 170, 256, 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const sideV = new THREE.MeshToonMaterial({ map: sideTex(true), gradientMap: toonRamp });
+const sideH = new THREE.MeshToonMaterial({ map: sideTex(false), gradientMap: toonRamp });
+// swap the flat cassette block for a seamed one; the face becomes a layered, see-through window
+tapeA.children.slice(0, 2).forEach(o => { o.visible = false; animeParts.splice(animeParts.indexOf(o), 1); });
+const shellA = new THREE.Mesh(new RoundedBoxGeometry(TH, TW, TD, 4, 0.2), [sideV, sideV, sideH, sideH, new THREE.MeshBasicMaterial({ visible: false }), backToon]);
+shellA.castShadow = true; tapeA.add(shellA);
+const shellInk = new THREE.Mesh(new RoundedBoxGeometry(TH + .09, TW + .09, TD + .09, 4, 0.24), inkMat); tapeA.add(shellInk);
+tapeFace.material = artMat(artTex('assets/tape-front.png')); tapeFace.material.alphaTest = 0.35;
+// inner back wall seen through the window
+const innerWall = new THREE.Mesh(new THREE.PlaneGeometry(AW - .5, AH - .6), new THREE.MeshBasicMaterial({ map: tapeArt, color: 0x9aa6b6, toneMapped: false, transparent: true, alphaTest: .5 }));
+innerWall.position.z = -TD / 2 + 0.12; tapeA.add(innerWall);
+// 3D tape packs with wound-groove lines, sitting inside the shell
+function grooveTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  const r = g.createRadialGradient(256, 256, 60, 256, 256, 256);
+  r.addColorStop(0, '#5a3d30'); r.addColorStop(.7, '#3b281f'); r.addColorStop(1, '#24170f');
+  g.fillStyle = r; g.beginPath(); g.arc(256, 256, 256, 0, 7); g.fill();
+  for (let i = 0; i < 26; i++) { g.strokeStyle = i % 4 ? 'rgba(20,10,6,.35)' : 'rgba(140,100,80,.35)'; g.lineWidth = i % 4 ? 1.5 : 2.5;
+    g.beginPath(); g.arc(256, 256, 70 + i * 7 + Math.random() * 3, 0, 7); g.stroke(); }
+  g.fillStyle = 'rgba(255,230,210,.28)'; g.beginPath(); g.ellipse(190, 150, 120, 26, -0.7, 0, 7); g.fill(); // anime sheen
+  g.strokeStyle = '#140b07'; g.lineWidth = 8; g.beginPath(); g.arc(256, 256, 252, 0, 7); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const gTex = grooveTex(), packZ = TD / 2 - 0.42;
+function pack(px, py) {
+  const g = new THREE.Group(); g.position.set((px / PXW - .5) * AW, (.5 - py / PXH) * AH, packZ); tapeA.add(g);
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.42, 64, 1, true), TOON(0x2c1c14)); side.rotation.x = Math.PI / 2; g.add(side);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ map: gTex, toneMapped: false })); face.position.z = 0.211; g.add(face);
+  return g;
+}
+const packUp = pack(313, 323), packDn = pack(305, 733);
+[hubUp, hubDn].forEach(h => { h.position.z = packZ + 0.24; });
+// white hub barrels give the hubs real depth
+[[313, 323], [305, 733]].forEach(([px, py]) => {
+  const b = inked(new THREE.CylinderGeometry(0.93, 0.93, 0.5, 48, 1, true), TOON(0xe9edf2, { side: THREE.DoubleSide }), tapeA, 1.03);
+  b.rotation.x = Math.PI / 2; b.position.set((px / PXW - .5) * AW, (.5 - py / PXH) * AH, packZ);
+});
+// side "A", printed on the glass
+const aTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.translate(128, 128); g.rotate(Math.PI / 2); g.font = '900 200px Inter, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 14; g.strokeStyle = '#1b1d22'; g.strokeText('A', 0, 8); g.fillStyle = '#fff'; g.fillText('A', 0, 8);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const aDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: aTex, transparent: true, toneMapped: false }));
+aDecal.position.set((320 / PXW - .5) * AW, (.5 - 192 / PXH) * AH, TD / 2 + 0.03); tapeA.add(aDecal);
+// head-edge detail: capstan holes + pressure pad on the right edge
+[-2.9, -1.2, 1.2, 2.9].forEach(y => {
+  const h = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, 0.34), new THREE.MeshBasicMaterial({ color: 0x3a3f48 }));
+  h.position.set(TH / 2 + 0.006, y, 0); tapeA.add(h);
+});
+const pad = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.22), TOON(0x7a5a3c)); pad.position.set(TH / 2 + 0.006, 0, 0); tapeA.add(pad);
+
+// case anatomy: hinge pins, spine J-card, spindle posts
+[CH / 2 - 0.8, -CH / 2 + 0.8].forEach(y => {
+  const k = inked(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 20), TOON(0xe6ecf2), caseG, 1.08);
+  k.position.set(-CW / 2 - 0.02, y, CD * 0.12);
+});
+const spineTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 1024; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#f2c9cf'); gr.addColorStop(.6, '#d9506f'); gr.addColorStop(1, '#a8203d');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 1024);
+  g.save(); g.translate(78, 980); g.rotate(-Math.PI / 2); g.fillStyle = '#1b1d22'; g.font = '500 58px Inter, sans-serif';
+  g.fillText('rumahsakit', 0, 0); g.font = '400 44px Inter'; g.fillText('1+2', 640, 0); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const spineA = new THREE.Mesh(new THREE.PlaneGeometry(CD * 0.58, CH - 0.5), new THREE.MeshBasicMaterial({ map: spineTex, toneMapped: false }));
+spineA.rotation.y = -Math.PI / 2; spineA.position.set(-CW / 2 - 0.035, 0, -CD * 0.19); caseG.add(spineA); animeParts.push(spineA);
+[-1.95, 1.95].forEach(y => {
+  const p = inked(new THREE.CylinderGeometry(0.32, 0.36, 0.5, 6), TOON(0xf1f4f8), caseG, 1.08);
+  p.rotation.x = Math.PI / 2; p.position.set(0.2, y, 0.05);
+});
+const trayFloor = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.5, CH - 0.6), new THREE.MeshBasicMaterial({ map: caseArt, color: 0xc8ced8, toneMapped: false, transparent: true, alphaTest: .5 }));
+trayFloor.position.z = -0.17; caseG.add(trayFloor); animeParts.push(trayFloor);
+
+// anime glint: a bright diagonal bar that sweeps across the plastic every few seconds
+const glintU = { uT: { value: 0 } };
+const glintMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: glintU,
+  vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform float uT; varying vec2 vU; void main(){ float x = vU.x + vU.y*.6 - (uT*2.6-.6);
+    float a = smoothstep(.035,.0,abs(x)) + smoothstep(.012,.0,abs(x-.08))*.8; gl_FragColor = vec4(vec3(1.), a*.4); }` });
+const glintT = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), glintMat); glintT.position.z = TD / 2 + 0.04; tapeA.add(glintT);
+const glintC = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), glintMat); glintC.position.z = 0.38; lid.add(glintC); animeParts.push(glintC);
+setStyle(anime);
+
 /* ------------------------------------------------------------------ atmospherics */
 // dust / stars
 const DUST = 900;
@@ -495,7 +595,7 @@ const layouts = {
 /* ------------------------------------------------------------------ state */
 const S = {
   room: 0, cur: {}, rot: true, playing: false, open: null, insert: false,
-  reelSpeed: 0, tapeT: 0.3, lidAngle: 0, transition: 1
+  reelSpeed: 0, tapeT: 0, lidAngle: 0, transition: 1
 };
 const lerpKeys = ['env', 'exp', 'key', 'hemi', 'spot', 'rim', 'bloom', 'shadow', 'grid', 'dust', 'petals', 'rings', 'ribbon', 'glow', 'float', 'spin', 'reel'];
 Object.assign(S.cur, rooms[0]);
@@ -627,13 +727,18 @@ function tick() {
   // reels: tape transfers from one pack to the other while playing
   const speed = (S.playing ? 3 : 0.25) * C.reel;
   S.reelSpeed = damp(S.reelSpeed, speed, 2, dt);
-  S.tapeT = (S.tapeT + dt * S.reelSpeed * 0.004) % 1;
+  S.tapeT = Math.max(0,(S.tapeT + dt * S.reelSpeed * 0.004) % 1);
   const tt = 0.5 - 0.5 * Math.cos(S.tapeT * Math.PI * 2);
   const rL = 0.75 + 1.05 * (1 - tt), rR = 0.75 + 1.05 * tt;
   reelL.userData.pack.scale.set(rL, 1, rL); reelR.userData.pack.scale.set(rR, 1, rR);
   reelL.rotation.z -= dt * S.reelSpeed / rL; reelR.rotation.z -= dt * S.reelSpeed / rR;
 
-  hubUp.rotation.z -= dt * S.reelSpeed / rL; hubDn.rotation.z -= dt * S.reelSpeed / rR;
+  const uR = 1 - tt;
+  const rU = 1.5 + 0.5 * uR, rD = 1.5 + 0.5 * (1 - uR);
+  packUp.scale.set(rU * 0.99, rU * 0.99, 1); packDn.scale.set(rD * 0.99, rD * 0.99, 1);
+  hubUp.rotation.z -= dt * S.reelSpeed / rU; hubDn.rotation.z -= dt * S.reelSpeed / rD;
+  packUp.rotation.z = hubUp.rotation.z; packDn.rotation.z = hubDn.rotation.z;
+  glintU.uT.value = ((t * 0.16) % 2.4);
   sparkles.forEach(sp => { const k = Math.max(0, Math.sin(t * 1.6 + sp.userData.ph)); sp.scale.setScalar(0.25 + k * 0.75); sp.material.rotation = t * .3 + sp.userData.ph; sp.material.opacity = k; });
   blob.material.opacity = anime ? Math.min(C.shadow * 1.6 + 0.05, .35) : 0;
   blob.material.color.set(R.dark ? 0x000000 : 0x9aa4b8);
