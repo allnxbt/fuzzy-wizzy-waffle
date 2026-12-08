@@ -203,7 +203,13 @@ const clear = new THREE.MeshPhysicalMaterial({
   color: 0xf4f7fb, metalness: 0, roughness: 0.06, transmission: 0.94, thickness: 0.4,
   ior: 1.49, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, side: THREE.DoubleSide
 });
-const clearFrost = clear.clone(); clearFrost.roughness = 0.35; clearFrost.color.set(0xdfe6ee);
+const clearFrost = clear.clone(); clearFrost.roughness = 0.3; clearFrost.color.set(0x8d97a4);
+// realistic mode: smoky darker moulding on the edges, glass-clear front and back faces so the detail and cover read
+const smoke = new THREE.MeshPhysicalMaterial({ color: 0x3c4552, roughness: 0.18, metalness: 0, transmission: 0.55, thickness: 0.8,
+  ior: 1.49, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true });
+const faceClear = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.0, metalness: 0, transparent: true, opacity: 0.05,
+  clearcoat: 1, clearcoatRoughness: 0.0, envMapIntensity: 1.4, depthWrite: false });
+const boxMats = [smoke, smoke, smoke, smoke, faceClear, faceClear];
 const tapeMat = new THREE.MeshPhysicalMaterial({ color: 0x2a1a14, roughness: 0.35, metalness: 0.2, sheen: 1, sheenColor: new THREE.Color(0x6b4a3a) });
 const hubMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.3 });
 const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.25 });
@@ -218,15 +224,16 @@ function labelTexture() {
   // portrait canvas: matches the upright cassette in the artwork
   const c = document.createElement('canvas'); c.width = 1290; c.height = 2048;
   const g = c.getContext('2d');
-  g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 4;
+  g.strokeStyle = 'rgba(70,80,95,0.55)'; g.lineWidth = 4;
   [300, 470, 640, 810, 980].forEach(x => { g.beginPath(); g.moveTo(x, 90); g.lineTo(x, 1960); g.stroke(); });
-  g.fillStyle = 'rgba(255,255,255,0.95)'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 6;
+  // white print with a dark keyline so it reads on glass-clear plastic
+  const T = (txt, x, y) => { g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = 'rgba(25,28,34,.9)'; g.strokeText(txt, x, y); g.fillStyle = '#fff'; g.fillText(txt, x, y); };
   g.save(); g.translate(250, 1560); g.rotate(-Math.PI / 2);
-  g.font = '700 150px Inter, Helvetica, Arial, sans-serif'; g.fillText('rumahsakit', 0, 0);
-  g.font = '500 92px Inter, Helvetica, Arial, sans-serif'; g.fillText('1+2', 520, 115);
+  g.font = '700 150px Inter, Helvetica, Arial, sans-serif'; T('rumahsakit', 0, 0);
+  g.font = '500 92px Inter, Helvetica, Arial, sans-serif'; T('1+2', 520, 115);
   g.restore();
   g.save(); g.translate(900, 380); g.rotate(Math.PI / 2);
-  g.font = '700 190px Inter, Helvetica, Arial, sans-serif'; g.fillText('A', -60, 60); g.restore();
+  g.font = '700 190px Inter, Helvetica, Arial, sans-serif'; T('A', -60, 60); g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
@@ -253,7 +260,7 @@ const exhibit = new THREE.Group(); scene.add(exhibit);
 const CW = 7, CH = 11, CD = 1.7;
 const caseG = new THREE.Group(); exhibit.add(caseG);
 
-const tray = new THREE.Mesh(new RoundedBoxGeometry(CW, CH, CD * 0.62, 4, 0.18), clear);
+const tray = new THREE.Mesh(new RoundedBoxGeometry(CW, CH, CD * 0.62, 4, 0.18), boxMats);
 tray.position.z = -CD * 0.19; tray.castShadow = true; caseG.add(tray);
 // inner holder ridges
 for (const y of [-CH / 2 + 0.6, CH / 2 - 0.6]) {
@@ -265,9 +272,9 @@ const lidPivot = new THREE.Group(); lidPivot.position.set(-CW / 2, 0, CD * 0.12)
 const lid = new THREE.Group(); lid.position.x = CW / 2; lidPivot.add(lid);
 const lidGlass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.16,
   clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, depthWrite: false });
-const lidShell = new THREE.Mesh(new RoundedBoxGeometry(CW, CH, 0.34, 4, 0.14), lidGlass);
+const lidShell = new THREE.Mesh(new RoundedBoxGeometry(CW, CH, 0.34, 4, 0.14), boxMats);
 lidShell.position.z = 0.22; lidShell.castShadow = true; lid.add(lidShell);
-const coverMat = new THREE.MeshPhysicalMaterial({ map: coverTex, roughness: 0.55, clearcoat: 0.3, side: THREE.DoubleSide });
+const coverMat = new THREE.MeshBasicMaterial({ map: coverTex, color: 0xf2f0f0, toneMapped: false, side: THREE.DoubleSide }); // print shown at its true colour
 const cover = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.5, CH - 0.6), coverMat);
 cover.position.z = 0.02; lid.add(cover);
 // J-card spine / back flap
@@ -281,7 +288,7 @@ const tapeG = new THREE.Group(); exhibit.add(tapeG);
 const body = new THREE.Group(); body.rotation.z = Math.PI / 2; tapeG.add(body); // long axis vertical
 const TW = 10, TH = 6.4, TD = 1.2;
 
-const shell = new THREE.Mesh(new RoundedBoxGeometry(TW, TH, TD, 4, 0.22), clear);
+const shell = new THREE.Mesh(new RoundedBoxGeometry(TW, TH, TD, 4, 0.22), boxMats);
 shell.castShadow = true; body.add(shell);
 // head/bottom trapezoid
 const headShape = new THREE.Shape();
@@ -289,7 +296,8 @@ headShape.moveTo(-3.6, 0); headShape.lineTo(3.6, 0); headShape.lineTo(3.0, 1.1);
 const head = new THREE.Mesh(new THREE.ExtrudeGeometry(headShape, { depth: TD * 1.06, bevelEnabled: false }), clearFrost);
 head.position.set(0, -TH / 2, -TD * 0.53); body.add(head);
 // window frame
-const windowFrame = new THREE.Mesh(new RoundedBoxGeometry(4.6, 1.9, TD * 1.02, 3, 0.25), clearFrost);
+const windowMat = smoke.clone(); windowMat.transmission = 0.9; windowMat.color.set(0x7c8794); windowMat.roughness = 0.05;
+const windowFrame = new THREE.Mesh(new RoundedBoxGeometry(4.6, 1.9, TD * 1.02, 3, 0.25), [windowMat, windowMat, windowMat, windowMat, faceClear, faceClear]);
 windowFrame.scale.z = 0.98; body.add(windowFrame);
 // printed label on front
 const label = new THREE.Mesh(new THREE.PlaneGeometry(TW - 0.4, TH - 0.4),
