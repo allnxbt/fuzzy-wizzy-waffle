@@ -7,79 +7,89 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a studio's production turnaround sheet — exact, quiet, technical
-   IDEA: the printed 3D prop asset sheet, but every panel is live geometry
-   PICTURE: ten live viewports of one cel-shaded model in a ruled grid
-   COLOUR and TYPE: drafting paper #f3f2ee, ink #1b1d22, palette swatches from the object; Inter + Noto Sans JP
-   LAYOUT: title rule, 4 + 4 view panels, bottom band: assembled set | wireframe + texture/palette */
-:root{--bg:#f3f2ee;--ink:#1b1d22;--rule:#c9c8c2;--mut:#77777a}
+   IDEA: the printed 3D prop asset sheet, every drawing replaced by live geometry
+   PICTURE: ten straight-on views of one cel-shaded model inside a ruled drafting frame
+   COLOUR and TYPE: drafting paper #f4f3ef, ink #1b1d22, object palette; Inter + Noto Sans JP
+   LAYOUT: double frame with registration marks; ruled box of 4 + 4 views; bottom band split: set | mesh + textures */
+:root{--bg:#f4f3ef;--ink:#1b1d22;--rule:#c8c7c1;--mut:#6f6f72}
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{background:var(--bg);color:var(--ink);font:14px/1.4 Inter,'Noto Sans JP',sans-serif}
 canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2}
-.sheet{max-width:1500px;margin:0 auto;padding:22px clamp(12px,3vw,40px) 40px;position:relative}
-.frame{border:1px solid var(--rule);padding:0 18px 18px;position:relative;background:
-  linear-gradient(var(--bg),var(--bg)) padding-box}
-h1{font-weight:800;font-size:clamp(15px,1.9vw,24px);text-align:center;padding:16px 0 14px;border-bottom:1px solid var(--rule);letter-spacing:.01em}
-h1 small{font-weight:400;color:var(--mut)}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-left:1px solid var(--rule);border-top:1px solid var(--rule);margin-top:16px}
-.cell{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px;position:relative;cursor:zoom-in}
-.cell h2{font-size:12px;font-weight:600;text-align:center;letter-spacing:.02em}
-.cell h2 span{font-family:'Noto Sans JP';font-weight:400;color:var(--mut)}
-.view{height:clamp(170px,22vw,290px);margin-top:6px}
-.cell:hover{background:rgba(0,0,0,.025)}
-.wide{grid-column:span 2}.wide .view{height:clamp(190px,22vw,300px)}
-.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center}
-.swatches{display:flex;flex-wrap:wrap;gap:8px;align-content:center}
-.sw{width:36px;height:36px;border:1px solid var(--rule)}
-.sw.tex{width:72px;height:72px;background-size:cover;background-position:center}
-.hero{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:18px;align-items:end;border:1px solid var(--rule);margin-top:16px;padding:12px}
-.hv{height:clamp(320px,46vw,560px);cursor:grab;touch-action:none}
-.hcap b{font-size:13px}.hcap span{font-family:'Noto Sans JP';font-weight:400;color:var(--mut)}.hcap p{color:var(--mut);font-size:13px;margin:6px 0 12px}
-.hbtn{display:flex;flex-wrap:wrap;gap:6px}.hbtn button{all:unset;cursor:pointer;border:1px solid var(--ink);border-radius:30px;padding:9px 14px;font-size:12px;font-weight:600}
-.hbtn button.on{background:var(--ink);color:var(--bg)}
-@media(max-width:900px){.hero{grid-template-columns:1fr}}
-.legend{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--mut)}
+.sheet{max-width:1500px;margin:0 auto;padding:20px clamp(10px,2.5vw,36px) 30px}
+.outer{position:relative;border:1px solid var(--rule);padding:0 clamp(28px,4.5vw,64px) clamp(28px,4vw,48px)}
+.outer::before{content:"";position:absolute;inset:-1px 50% auto auto;width:1px;height:14px;background:var(--rule)}
+h1{font-weight:800;font-size:clamp(14px,1.6vw,21px);text-align:center;padding:16px 0 12px;letter-spacing:.005em;border-bottom:1px solid var(--rule);margin:0 calc(-1 * clamp(28px,4.5vw,64px))}
+.inner{border:1px solid var(--rule);margin-top:clamp(14px,2vw,24px);padding:clamp(10px,1.6vw,20px)}
+.views{border:1px solid var(--rule);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:clamp(8px,1.5vw,24px);row-gap:6px;padding:12px clamp(8px,1.4vw,20px) 16px}
+.cell{cursor:zoom-in;position:relative}
+.cell h2,.band h2{font-size:clamp(10px,1vw,13px);font-weight:500;text-align:center;letter-spacing:.01em;white-space:nowrap}
+.band h2{text-align:left}
+.cell h2 span,.band h2 span{font-family:'Noto Sans JP'}
+.view{height:clamp(150px,19vw,250px);margin-top:4px}
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--rule);border-top:0}
+.band{padding:12px clamp(8px,1.4vw,20px) 14px;position:relative}
+.band+.band{border-left:1px solid var(--rule)}
+.band h2{text-align:center}
+.band .view{height:clamp(150px,15vw,200px)}
+.setview{cursor:zoom-in}
+.mesh{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.6fr);gap:12px;align-items:end}
+.tex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.1fr);gap:10px;align-items:end}
+.tile{aspect-ratio:3/4;border:1px solid var(--rule);background:#ddd center/cover}
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sw i{aspect-ratio:1;border:1px solid var(--rule);display:block;background:center/80% no-repeat}
+/* margin furniture */
+.mark{position:absolute;width:26px;height:26px;border:1px solid #9a9a9a;border-radius:50%;transform:translate(-50%,-50%)}
+.mark::before,.mark::after{content:"";position:absolute;background:#9a9a9a}
+.mark::before{left:50%;top:-8px;bottom:-8px;width:1px}.mark::after{top:50%;left:-8px;right:-8px;height:1px}
+.tick{position:absolute;background:var(--rule)}
+.tb{position:absolute;right:6px;width:clamp(18px,2.2vw,30px);border:1px solid var(--rule);display:grid}
+.tb i{border-bottom:1px solid var(--rule);height:14px}.tb i:last-child{border:0}
+.pal{position:absolute;left:clamp(6px,1.2vw,16px);bottom:clamp(30px,4vw,60px);display:grid;gap:6px}
+.pal i{width:clamp(14px,1.5vw,22px);aspect-ratio:1;border:1px solid #9a9a9a}
+.bl{position:absolute;left:clamp(30px,5vw,70px);bottom:10px;display:flex}
+.bl i{width:clamp(14px,1.6vw,26px);height:14px;border:1px solid var(--rule);margin-left:-1px}
 #focus{position:fixed;inset:0;z-index:5;display:none;background:var(--bg)}
 #focus.on{display:block}
-#focus .bar{position:absolute;top:16px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;z-index:6}
-#focus h3{font-size:16px;font-weight:600}
-#focus button,#tools button{all:unset;cursor:pointer;border:1px solid var(--ink);border-radius:30px;padding:10px 16px;font-size:12px;font-weight:600;min-height:20px}
-#focus button:focus-visible,#tools button:focus-visible{outline:2px solid #d9506f;outline-offset:2px}
-#tools{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
-#tools button.on{background:var(--ink);color:var(--bg)}
+#focus .bar{position:absolute;top:16px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:center;z-index:7}
+#focus h3{font-size:15px;font-weight:600}
+#focus button{all:unset;cursor:pointer;border:1px solid var(--ink);border-radius:30px;padding:10px 16px;font-size:12px;font-weight:600}
+#focus button:focus-visible{outline:2px solid #d9506f;outline-offset:2px}
 #fview{position:absolute;inset:0}
 body.focused canvas#gl{z-index:6}
-@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wide{grid-column:span 2}.bottom{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:820px){.views{grid-template-columns:repeat(2,minmax(0,1fr))}.bottom{grid-template-columns:1fr}.band+.band{border-left:0;border-top:1px solid var(--rule)}.mesh{grid-template-columns:1fr}.pal,.tb,.bl{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div class="sheet"><div class="frame">
-  <h1>3D PROP ASSET SHEET | CASSETTE &amp; CASE: “RUMAHSAKIT” <small>(3D cel-shaded model)</small></h1>
-  <div class="hero"><div class="hv" id="hero"></div>
-    <div class="hcap"><b>3D VIEW <span>(立体ビュー)</span></b><p>Drag to orbit · scroll to zoom. The same live model drives every panel below.</p>
-    <div class="hbtn"><button data-h="set">Set</button><button data-h="tape">Tape</button><button data-h="case">Case</button><button data-h="open">Open case</button></div></div></div>
-  <div class="grid">
-    <div class="cell" data-v="caseFront"><h2>CASE FRONT <span>(正面)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="caseBack"><h2>CASE BACK <span>(背面)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="caseSpine"><h2>CASE SPINE <span>(側面)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="caseOpen"><h2>CASE OPEN <span>(展開)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="tapeFront"><h2>TAPE FRONT <span>(A面)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="tapeBack"><h2>TAPE BACK <span>(B面)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="tapeEdge"><h2>TAPE SIDE / TOP <span>(天面・底面)</span></h2><div class="view"></div></div>
-    <div class="cell" data-v="tape34"><h2>3/4 PERSPECTIVE <span>(斜め)</span></h2><div class="view"></div></div>
-    <div class="cell wide" data-v="assembled"><h2>ASSEMBLED / SET <span>(配置例)</span></h2><div class="view"></div></div>
-    <div class="cell wide nozoom"><h2>3D MESH / WIREFRAME <span>(メッシュ構造)</span></h2>
-      <div class="bottom"><div class="view" data-v="wire" style="cursor:zoom-in"></div>
-        <div class="swatches">
-          <div class="sw tex" style="background-image:url(assets/cover-flat.jpg)" title="Cover print"></div>
-          <div class="sw" style="background:#f4b6c2" title="Petal pink"></div><div class="sw" style="background:#c8264a" title="Crimson"></div>
-          <div class="sw" style="background:#eef3f8" title="Clear shell"></div><div class="sw" style="background:#5a3d30" title="Tape brown"></div>
-          <div class="sw" style="background:#3a3f48" title="Dark parts"></div><div class="sw" style="background:#1b1d22" title="Ink line"></div>
-        </div></div></div>
+<div class="sheet"><div class="outer">
+  <h1>3D PROP ASSET SHEET | CASSETTE &amp; CASE: “RUMAHSAKIT” (3D CELL-SHADED MODEL)</h1>
+  <span class="mark" style="left:calc(clamp(28px,4.5vw,64px)/2);top:36%"></span><span class="mark" style="right:calc(clamp(28px,4.5vw,64px)/2 - 13px);top:36%;transform:translateY(-50%)"></span>
+  <span class="mark" style="left:calc(clamp(28px,4.5vw,64px)/2);top:66%"></span><span class="mark" style="right:calc(clamp(28px,4.5vw,64px)/2 - 13px);top:82%;transform:translateY(-50%)"></span>
+  <span class="tick" style="left:0;top:50%;width:clamp(28px,4.5vw,64px);height:1px"></span><span class="tick" style="right:0;top:50%;width:clamp(28px,4.5vw,64px);height:1px"></span>
+  <div class="tb" style="top:90px"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="tb" style="bottom:56px"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="pal"><i style="background:#f6f4f0"></i><i style="background:#f0a7b8"></i><i style="background:#c8264a"></i><i style="background:#5a3d30"></i><i style="background:#33363d"></i></div>
+  <div class="bl"><i></i><i></i><i></i><i></i></div>
+  <div class="inner">
+    <div class="views">
+      <div class="cell" data-v="caseFront"><h2>CASE FRONT <span>(正面)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="caseBack"><h2>CASE BACK <span>(背面)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="caseSpine"><h2>CASE SPINE <span>(側面)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="caseOpen"><h2>CASE OPEN <span>(展開)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="tapeFront"><h2>TAPE FRONT <span>(A面)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="tapeBack"><h2>TAPE BACK <span>(B面)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="tapeEdge"><h2>TAPE SIDE/TOP <span>(天面・底面)</span></h2><div class="view"></div></div>
+      <div class="cell" data-v="tape34"><h2>3/4 PERSPECTIVE <span>(斜め)</span></h2><div class="view"></div></div>
+    </div>
+    <div class="bottom">
+      <div class="band setview" data-v="assembled"><h2 style="text-align:left">ASSEMBLED / SET <span>(配置例)</span></h2><div class="view"></div></div>
+      <div class="band"><h2>3D MESH / WIREFRAME <span>(メッシュ構造)</span></h2>
+        <div class="mesh"><div class="view setview" data-v="wire"></div>
+          <div class="tex"><div class="tile" style="background-image:url(assets/cover-flat.jpg)" title="Cover print"></div><div class="tile" id="atlas" title="Parts texture atlas"></div>
+            <div class="sw"><i style="background-color:#f0a7b8"></i><i style="background-color:#c8264a"></i><i style="background-color:#e9eef4"></i>
+              <i style="background-color:#5a3d30"></i><i id="icoReel"></i><i id="icoScrew"></i></div></div></div></div>
+    </div>
   </div>
-  <div id="tools"><button id="bSpin" class="on">Reels spinning</button><button id="bTurn" class="on">Turntable</button><button id="bInk" class="on">Ink lines</button></div>
-  <div class="legend"><span>Scale 1 unit = 1 cm · Case 7 × 11 × 1.7 · Shell 10 × 6.4 × 1.2</span><span>Drag the 3D view · click any panel to orbit it full screen · Esc to return</span></div>
 </div></div>
 <div id="focus"><div class="bar"><h3 id="ftitle"></h3><button id="fclose">Back to sheet (Esc)</button></div><div id="fview"></div></div>
 <canvas id="gl"></canvas>
@@ -211,8 +221,8 @@ const printTex = (() => { const c = document.createElement('canvas'); c.width = 
   g.lineJoin = 'round'; const txt = (s, x, y, f, rot = 0) => { const [px, py] = P(x, y); g.save(); g.translate(px, py); g.rotate(rot);
     g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.strokeStyle = '#1b1d22'; g.strokeText(s, 0, 0);
     g.fillStyle = '#fff'; g.fillText(s, 0, 0); g.restore(); };
-  txt('rumahsakit', 0, 2.42, '800 140px Inter, Arial Black, sans-serif');
-  txt('1+2', 0, 1.92, '600 80px Inter, Arial, sans-serif');
+  txt('rumahsakit', -1.0, 2.42, '800 140px Inter, Arial Black, sans-serif');
+  txt('1+2', -1.0, 1.95, '600 80px Inter, Arial, sans-serif');
   txt('A', 3.3, -.55, '900 170px Inter, Arial Black, sans-serif');
   // printed sparkles, as on the sheet
   const star = (x, y, r) => { const [px, py] = P(x, y); g.save(); g.translate(px, py); g.beginPath();
@@ -239,18 +249,20 @@ rim(caseA, CW, CH, .08, WZ, [0, 0, zb], .045);
 const cross = new THREE.Shape(); [[.12, .42], [.42, .12]].forEach(() => {});
 { const a = .1, b = .4; cross.moveTo(-a, -b); cross.lineTo(a, -b); cross.lineTo(a, -a); cross.lineTo(b, -a); cross.lineTo(b, a); cross.lineTo(a, a);
   cross.lineTo(a, b); cross.lineTo(-a, b); cross.lineTo(-a, a); cross.lineTo(-b, a); cross.lineTo(-b, -a); cross.lineTo(-a, -a); cross.closePath(); }
-[-1.95, 1.95].forEach(y => { part(new THREE.CylinderGeometry(.5, .5, .06, 32), M.plasticEdge, caseA, [-.6, y, zb - WZ / 2 + .13], [Math.PI / 2, 0, 0], .015);
-  part(ext(cross, .55, .03), M.white, caseA, [-.6, y, zb - .05], [0, 0, Math.PI / 4], .02); });
+[-1.95, 1.95].forEach(y => { part(ext(cross, .55, .03), M.white, caseA, [-.6, y, zb - .05], [0, 0, 0], .02); });
 // J-card back flap folded against the tray floor (pink strip seen from behind)
 const flapTex = coverTex.clone(); flapTex.repeat.set(.32, 1); flapTex.offset.set(.6, 0); flapTex.needsUpdate = true;
 part(new THREE.BoxGeometry(1.9, CH - .3, .02), [M.paper, M.paper, M.paper, M.paper, M.paper, new THREE.MeshToonMaterial({ map: flapTex, gradientMap: toonRamp })], caseA, [-CW / 2 + 1.1, 0, zb - WZ / 2 + .12], [0, 0, 0], .01);
 // J-card: back panel + spine print + front cover (the printed insert is the one flat thing a real case holds)
 const jc = (w, h, mapMat, pos, rot) => part(new THREE.BoxGeometry(w, h, .025), [M.paper, M.paper, M.paper, M.paper, mapMat, M.paper], caseA, pos, rot, .015);
-const spineTex2 = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 1024; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#f6dde1'); gr.addColorStop(.55, '#ef9fb1'); gr.addColorStop(1, '#d4365a');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 1024); g.save(); g.translate(84, 900); g.rotate(-Math.PI / 2); g.fillStyle = '#1b1d22';
-  g.font = '600 64px Inter, sans-serif'; g.fillText('rumahsakit', 0, 0); g.font = '500 46px Inter'; g.fillText('1+2', 420, 0); g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const spineTex2 = (() => { const c = document.createElement('canvas'); c.width = 160; c.height = 1024; const g = c.getContext('2d');
+  g.fillStyle = '#e7a2b1'; g.fillRect(0, 0, 160, 1024);
+  const img = new Image(); img.src = 'assets/cover-flat.jpg';
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  img.onload = () => { g.drawImage(img, img.width * .62, 0, img.width * .2, img.height, 0, 0, 160, 1024);
+    g.save(); g.translate(64, 120); g.rotate(Math.PI / 2); g.fillStyle = '#1b1d22'; g.font = '500 78px Inter, sans-serif'; g.fillText('rumahsakit', 120, 0); g.restore();
+    t.needsUpdate = true; };
+  return t; })();
 jc(WZ - .1, CH - .3, new THREE.MeshBasicMaterial({ map: spineTex2, toneMapped: false }), [-CW / 2 + .02, 0, zb], [0, -Math.PI / 2, 0]);
 // hinge pins
 [CH / 2 - .8, -CH / 2 + .8].forEach(y => part(new THREE.CylinderGeometry(.15, .15, 1.1, 20), M.white, caseA, [-CW / 2 - .02, y, CD * .12], [0, 0, 0], .03));
@@ -273,7 +285,7 @@ const wireMat = new THREE.MeshBasicMaterial({ color: 0x55585e, wireframe: true, 
 
 /* views: state + camera */
 const ortho = (w, h) => { const c = new THREE.PerspectiveCamera(24, 1, .1, 300); c.userData.w = w; c.userData.h = h; c.userData.fit = true; return c; };
-const tilt = (x, y, z, yaw = .42, pitch = .2) => { const v = new THREE.Vector3(x, y, z).normalize();
+const tilt = (x, y, z, yaw = .1, pitch = .05) => { const v = new THREE.Vector3(x, y, z).normalize();
   v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw); v.applyAxisAngle(new THREE.Vector3(1, 0, 0), -pitch); return v.multiplyScalar(40).toArray(); };
 const persp = () => new THREE.PerspectiveCamera(30, 1, .1, 200);
 const look = (c, p, t = [0, 0, 0]) => { c.position.set(...p); c.lookAt(...t); return c; };
@@ -282,33 +294,37 @@ const LAND = [0, 0, -Math.PI / 2], UP = [0, 0, 0];
 const V = {
   caseFront: { t: 'CASE FRONT', cam: look(ortho(7.8, 11.8), tilt(0, 0, 1)), set() { only('case'); lidPivot.rotation.y = 0; } },
   caseBack:  { t: 'CASE BACK',  cam: look(ortho(7.8, 11.8), tilt(0, 0, -1)), set() { only('case'); lidPivot.rotation.y = 0; } },
-  caseSpine: { t: 'CASE SPINE', cam: look(ortho(2.6, 11.8), tilt(-1, 0, 0, .22, .12)), set() { only('case'); lidPivot.rotation.y = 0; } },
-  caseOpen:  { t: 'CASE OPEN',  cam: look(persp(), [10, 6, 30], [-3.2, 0, 0]), set() { only('case'); lidPivot.rotation.y = -2.55; } },
+  caseSpine: { t: 'CASE SPINE', cam: look(ortho(2.6, 11.8), tilt(-1, 0, 0, 0, 0)), set() { only('case'); lidPivot.rotation.y = 0; } },
+  caseOpen:  { t: 'CASE OPEN',  cam: look(persp(), [6, 5, 34], [-3.4, 0, 0]), set() { only('case'); lidPivot.rotation.y = -2.75; } },
   tapeFront: { t: 'TAPE FRONT (A)', cam: look(ortho(10.8, 7.2), tilt(0, 0, 1)), set() { only('tape'); pose(tapeG, [0, 0, 0], LAND); } },
   tapeBack:  { t: 'TAPE BACK (B)',  cam: look(ortho(10.8, 7.2), tilt(0, 0, -1)), set() { only('tape'); pose(tapeG, [0, 0, 0], LAND); } },
-  tapeEdge:  { t: 'TAPE SIDE / TOP', cam: look(ortho(10.8, 3.2), tilt(0, -1, .001, .35, -.3)), set() { only('tape'); pose(tapeG, [0, 0, 0], LAND); } },
-  tape34:    { t: '3/4 PERSPECTIVE', cam: look(persp(), [9, 13, 17]), set() { only('tape'); pose(tapeG, [0, 0, 0], [-1.15, 0, -Math.PI / 2 + .25]); } },
-  assembled: { t: 'ASSEMBLED / SET', cam: look(persp(), [3, 1.5, 34], [0, -.3, 0]), set() { both(); lidPivot.rotation.y = 0; pose(caseG, [-4.4, 0, 0], [0, .14, 0]); pose(tapeG, [4.2, -.8, 0], [0, -.14, 0]); } },
-  wire:      { t: '3D MESH / WIREFRAME', cam: look(persp(), [6, 4, 34], [0, -.3, 0]), wire: true, set() { both(); lidPivot.rotation.y = 0; pose(caseG, [-4.4, 0, 0], [0, .35, 0]); pose(tapeG, [4.2, -.8, 0], [0, .35, 0]); } },
+  tapeEdge:  { t: 'TAPE SIDE / TOP', cam: look(ortho(10.8, 3.2), tilt(0, -1, .001, 0, -.06)), set() { only('tape'); pose(tapeG, [0, 0, 0], LAND); } },
+  tape34:    { t: '3/4 PERSPECTIVE', cam: look(persp(), [6, 15, 16]), set() { only('tape'); pose(tapeG, [0, 0, 0], [-1.0, 0, -Math.PI / 2 + .12]); } },
+  assembled: { t: 'ASSEMBLED / SET', cam: look(persp(), [0, 1, 27], [0, -.5, 0]), set() { both(); lidPivot.rotation.y = 0; pose(caseG, [-3.6, 0, 0], [0, .08, 0]); pose(tapeG, [3.4, -.6, .5], [0, -.22, .03]); } },
+  wire:      { t: '3D MESH / WIREFRAME', cam: look(persp(), [5, 4, 36], [0, -.3, 0]), wire: true, set() { both(); lidPivot.rotation.y = 0; pose(caseG, [-4.2, 0, 0], [0, .3, 0]); pose(tapeG, [4.0, 0, 0], [0, .3, 0]); } },
 };
 function only(w) { caseG.visible = w === 'case'; tapeG.visible = w === 'tape'; pose(caseG); pose(tapeG, [0, 0, 0], UP); }
 function both() { caseG.visible = tapeG.visible = true; }
 
-/* hero */
-const heroEl = document.getElementById('hero'), hcam = new THREE.PerspectiveCamera(30, 1, .1, 300);
-hcam.position.set(14, 8, 30); const hctl = new OrbitControls(hcam, heroEl);
-hctl.enableDamping = true; hctl.enablePan = false; hctl.autoRotate = true; hctl.autoRotateSpeed = .8; hctl.minDistance = 14; hctl.maxDistance = 70;
-let heroMode = 'set'; const lidNow = { v: 0 };
-const H = { t: '3D VIEW', set() {
-  if (heroMode === 'tape') { only('tape'); pose(tapeG, [0, 0, 0], [-.35, 0, -Math.PI / 2]); }
-  else if (heroMode === 'case' || heroMode === 'open') { only('case'); }
-  else { both(); pose(caseG, [-4.4, 0, 0], [0, .14, 0]); pose(tapeG, [4.2, -.8, 1], [0, -.14, 0]); }
-  lidNow.v += ((heroMode === 'open' ? -2.3 : 0) - lidNow.v) * .08; lidPivot.rotation.y = lidNow.v; } };
-document.querySelectorAll('[data-h]').forEach(b => { b.classList.toggle('on', b.dataset.h === heroMode);
-  b.onclick = () => { heroMode = b.dataset.h; document.querySelectorAll('[data-h]').forEach(x => x.classList.toggle('on', x === b)); }; });
-heroEl.addEventListener('pointerdown', () => (hctl.autoRotate = false));
+/* texture atlas + icons (drawn, like the sheet's swatch row) */
+{ const c = document.createElement('canvas'); c.width = 300; c.height = 400; const g = c.getContext('2d');
+  g.fillStyle = '#8f949b'; g.fillRect(0, 0, 300, 400); g.strokeStyle = '#1b1d22'; g.lineWidth = 2;
+  const ring = (x, y, r1, r2, f) => { g.fillStyle = f; g.beginPath(); g.arc(x, y, r1, 0, 7); g.arc(x, y, r2, 0, 7, true); g.fill(); g.beginPath(); g.arc(x, y, r1, 0, 7); g.stroke(); };
+  ring(210, 80, 62, 26, '#4a3226'); ring(70, 250, 46, 20, '#e9edf2');
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 7; g.fillStyle = '#c9ced6'; g.fillRect(70 + Math.cos(a) * 30 - 4, 250 + Math.sin(a) * 30 - 4, 8, 8); }
+  g.fillStyle = '#d6dbe2'; g.fillRect(20, 30, 90, 120); g.strokeRect(20, 30, 90, 120); g.fillStyle = '#6a4a38'; g.fillRect(140, 190, 30, 90); g.strokeRect(140, 190, 30, 90);
+  g.fillStyle = '#e9edf2'; g.fillRect(190, 200, 90, 50); g.strokeRect(190, 200, 90, 50); g.fillRect(30, 320, 240, 50); g.strokeRect(30, 320, 240, 50);
+  g.fillStyle = '#1b1d22'; g.font = '600 18px Inter'; g.fillText('A-B', 230, 360);
+  document.getElementById('atlas').style.backgroundImage = `url(${c.toDataURL()})`;
+  const ico = (draw) => { const k = document.createElement('canvas'); k.width = k.height = 96; draw(k.getContext('2d')); return `url(${k.toDataURL()})`; };
+  document.getElementById('icoReel').style.backgroundImage = ico(g => { g.lineWidth = 3; g.strokeStyle = '#1b1d22'; g.fillStyle = '#bfc5cd'; g.beginPath(); g.arc(48, 48, 36, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#eef1f4'; g.beginPath(); g.arc(48, 48, 22, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#7c838d'; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; g.fillRect(48 + Math.cos(a) * 12 - 3, 48 + Math.sin(a) * 12 - 3, 6, 6); } });
+  document.getElementById('icoScrew').style.backgroundImage = ico(g => { g.lineWidth = 3; g.strokeStyle = '#1b1d22'; g.fillStyle = '#b9c1ca';
+    g.save(); g.translate(48, 48); g.rotate(-.6); g.fillRect(-6, 4, 12, 38); g.strokeRect(-6, 4, 12, 38); for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(-8, 10 + i * 7); g.lineTo(8, 14 + i * 7); g.stroke(); }
+    g.beginPath(); g.arc(0, 0, 18, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-10, 0); g.lineTo(10, 0); g.moveTo(0, -10); g.lineTo(0, 10); g.stroke(); g.restore(); });
+}
 /* UI */
-let focus = null, turn = true, spin = true, inkOn = true;
+let focus = null, turn = false, spin = true, inkOn = true;
 const fv = document.getElementById('focus'), fcam = persp(), controls = new OrbitControls(fcam, fv);
 controls.enableDamping = true; controls.enablePan = false;
 document.querySelectorAll('[data-v]').forEach(el => {
@@ -324,7 +340,7 @@ function close() { focus = null; fv.classList.remove('on'); document.body.classL
 document.getElementById('fclose').onclick = close;
 addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 const tog = (id, f) => { const b = document.getElementById(id); b.onclick = () => b.classList.toggle('on', f()); };
-tog('bSpin', () => (spin = !spin)); tog('bTurn', () => (turn = !turn)); tog('bInk', () => { inkOn = !inkOn; inkMeshes.forEach(o => o.visible = inkOn); return inkOn; });
+
 
 rUp.userData.pack.scale.set(1.62, 1.62, 1); rDn.userData.pack.scale.set(1.2, 1.2, 1);
 /* render */
@@ -339,7 +355,7 @@ function draw(cam, x, y, w, h, view) {
   view.set();
   lineMats.forEach(m => m.resolution.set(w, h));
   scene.traverse(o => { if (o.isLineSegments2) o.visible = inkOn && !view.wire; });
-  if (turn && view !== V[focus] && view !== H) exhibit.rotation.y = Math.sin(clock.elapsedTime * .5) * (view === V.caseSpine ? .12 : .3); else exhibit.rotation.y = 0;
+  if (turn && view !== V[focus]) exhibit.rotation.y = Math.sin(clock.elapsedTime * .5) * (view === V.caseSpine ? .12 : .3); else exhibit.rotation.y = 0;
   scene.overrideMaterial = view.wire ? wireMat : null;
   renderer.render(scene, cam);
 }
@@ -350,7 +366,6 @@ function frame() {
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.setClearColor(0, 0); renderer.clear();
   if (focus) { controls.update(); draw(fcam, 0, 0, innerWidth, innerHeight, V[focus]); }
-  else { const r = heroEl.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) { hctl.update(); draw(hcam, r.left, r.top, r.width, r.height, H); } }
   if (!focus) document.querySelectorAll('.view').forEach(el => {
     const r = el.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || r.width < 2) return;
     const v = V[el.dataset.v || el.closest('[data-v]').dataset.v]; draw(v.cam, r.left, r.top, r.width, r.height, v);
