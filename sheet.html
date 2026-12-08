@@ -125,8 +125,10 @@ const inkLines = [], lineMats = new Map();
 function inkFor(mat, w) {
   const base = (Array.isArray(mat) ? mat[4] || mat[0] : mat)?.color || new THREE.Color(0x888888);
   const c = base.clone(), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(hsl.s * 1.1, .9), Math.min(hsl.l * .28, .16));
+  const m0 = Array.isArray(mat) ? mat[4] || mat[0] : mat;
+  if (m0 === M.plastic || m0 === M.plasticEdge) { c.set(0x1f2530); w *= 1.25; }
   const k = c.getHexString() + w;
-  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true, transparent: true, opacity: .95 }));
+  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true }));
   return lineMats.get(k);
 }
 function edgeLines(geo, mat, w, angle = 28) {
@@ -264,13 +266,15 @@ rim(lidA, CW, CH, .08, .38, [0, 0, .2], .045);
 // moulded inner frame line seen through the lid (as drawn)
 const fr = rr(CW - .45, CH - .45, .12); fr.holes.push(rr(CW - .6, CH - .6, .1));
 part(ext(fr, .03, 0), M.plasticEdge, lidA, [0, 0, .39], [0, 0, 0], .01);
-const coverMatA = new THREE.MeshToonMaterial({ map: coverTex, gradientMap: toonRamp });
+const coverMatA = new THREE.MeshToonMaterial({ map: coverTex, gradientMap: toonRamp, color: 0xd49aa6 }); // deeper, like the sheet's print
 part(new THREE.BoxGeometry(CW - .26, CH - .26, .025), [M.paper, M.paper, M.paper, M.paper, coverMatA, new THREE.MeshBasicMaterial({ visible: false })], lidA, [0, 0, .25], [0, 0, 0], 0);
 
 
 const inkMeshes = inkLines;
 const wireMat = new THREE.MeshBasicMaterial({ color: 0x55585e, wireframe: true, transparent: true, opacity: .55 });
 
+scene.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+  m.polygonOffset = true; m.polygonOffsetFactor = 1.5; m.polygonOffsetUnits = 2; }); });
 /* views: state + camera */
 const ortho = (w, h) => { const c = new THREE.PerspectiveCamera(24, 1, .1, 300); c.userData.w = w; c.userData.h = h; c.userData.fit = true; return c; };
 const tilt = (x, y, z, yaw = .42, pitch = .2) => { const v = new THREE.Vector3(x, y, z).normalize();
