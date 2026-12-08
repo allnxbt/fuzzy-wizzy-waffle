@@ -340,181 +340,171 @@ const tapeEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGe
 body.add(tapeEdges);
 
 
-/* ------------------------------------------------------------------ ANIME STYLE: the illustration itself, cel-shaded + inked */
+/* ------------------------------------------------------------------ ANIME MODEL: fully modelled geometry, cel-shaded, inked */
 const realParts = [tray, lidShell, cover, spine, shell, head, windowFrame, label, reelL, reelR, tapePath,
   ...body.children.filter(o => o.geometry && (o.geometry.type === 'CylinderGeometry' || o.geometry.type === 'BoxGeometry') && o !== tapeEdges),
   ...caseG.children.filter(o => o.geometry && o.geometry.type === 'BoxGeometry')];
 const animeParts = [];
-const toonRamp = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat);
+const toonRamp = (() => { const d = new Uint8Array([110, 185, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
-const inkMat = new THREE.MeshBasicMaterial({ color: 0x1b1d22, side: THREE.BackSide });
-const sideToon = new THREE.MeshToonMaterial({ color: 0xdfe7f0, gradientMap: toonRamp, transparent: true, opacity: 0.92 });
-const backToon = new THREE.MeshToonMaterial({ color: 0xc9d3de, gradientMap: toonRamp });
-function artTex(url) { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
-const caseArt = artTex('assets/case-art.png'), tapeArt = artTex('assets/tape-art.png');
-const artMat = map => new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5, toneMapped: false });
+const TOON = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp, ...o });
+const INK = 0x1b1d22;
+const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+const M = {
+  plastic: TOON(0xf4f8fc, { transparent: true, opacity: 0.07, depthWrite: false, side: THREE.FrontSide }),
+  plasticEdge: TOON(0xd3dde8, { transparent: true, opacity: 0.7 }),
+  white: TOON(0xf3f5f8), grey: TOON(0xa9b2bd), dark: TOON(0x3a3f48), steel: TOON(0xb9c1ca),
+  tape: TOON(0x3a261d), tapeLight: TOON(0x5a3d30), felt: TOON(0x8a6545), paper: TOON(0xf1ece6)
+};
+// outline by inverted hull: offset in world units so thin and thick parts read alike
+function ink(mesh, w = 0.035) {
+  const g = mesh.geometry; g.computeBoundingBox();
+  const s = new THREE.Vector3(); g.boundingBox.getSize(s);
+  const o = new THREE.Mesh(g, inkMat);
+  o.scale.set(1 + 2 * w / Math.max(s.x, .01), 1 + 2 * w / Math.max(s.y, .01), 1 + 2 * w / Math.max(s.z, .01));
+  mesh.add(o); return mesh;
+}
+function part(geo, mat, parent, pos = [0, 0, 0], rot = [0, 0, 0], w = 0.035) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.rotation.set(...rot); m.castShadow = mat !== M.plastic;
+  parent.add(m); if (w) ink(m, w); return m;
+}
+const rr = (w, h, r) => { const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
+const ext = (shape, d, bevel = 0.02) => { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 24 }); g.translate(0, 0, -d / 2); return g; };
 
-// inked block: rounded box body + back-face hull for the outline
-function inkedBlock(w, h, d, r, parent, z = 0, ink = 0.06) {
-  const g = new RoundedBoxGeometry(w, h, d, 3, r);
-  const m = new THREE.Mesh(g, [sideToon, sideToon, sideToon, sideToon, backToon, backToon]);
-  m.position.z = z; m.castShadow = true; parent.add(m); animeParts.push(m);
-  const o = new THREE.Mesh(new RoundedBoxGeometry(w + ink * 2, h + ink * 2, d + ink * 2, 3, r + ink), inkMat);
-  o.position.z = z; parent.add(o); animeParts.push(o);
-  return m;
-}
-// case: tray on the base, illustrated front on the lid
-inkedBlock(CW, CH, CD * 0.62, 0.16, caseG, -CD * 0.19);
-inkedBlock(CW, CH, 0.3, 0.12, lid, 0.2, 0.05);
-const caseFace = new THREE.Mesh(new THREE.PlaneGeometry(CW + 0.08, CH + 0.08), artMat(caseArt));
-caseFace.position.z = 0.36; lid.add(caseFace); animeParts.push(caseFace);
-const caseInside = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.5, CH - 0.6), new THREE.MeshBasicMaterial({ map: coverTex, side: THREE.BackSide, toneMapped: false }));
-caseInside.position.z = 0.04; lid.add(caseInside); animeParts.push(caseInside);
-// cassette: inked shell + the drawn face
+/* ---------- cassette, built lying flat (10 × 6.4), then stood upright like the drawing */
 const tapeA = new THREE.Group(); tapeG.add(tapeA); animeParts.push(tapeA);
-inkedBlock(TH, TW, TD, 0.18, tapeA, 0, 0.06);
-const AW = TH + 0.1, AH = TW + 0.1;
-const tapeFace = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), artMat(tapeArt));
-tapeFace.position.z = TD / 2 + 0.01; tapeA.add(tapeFace);
-// back face: mirrored, toned-down drawing so turning it around still reads as the same object
-const tapeBack = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), new THREE.MeshBasicMaterial({ map: tapeArt, transparent: true, alphaTest: .5, color: 0xd8dde6, toneMapped: false }));
-tapeBack.rotation.y = Math.PI; tapeBack.position.z = -TD / 2 - 0.01; tapeA.add(tapeBack);
-// spinning hubs: discs cut from the drawing itself, so the inked hubs really turn
-const PXW = 704, PXH = 1056;
-function hubDisc(px, py, pr) {
-  const g = new THREE.CircleGeometry(pr * AW / PXW, 64), uv = g.attributes.uv, pos = g.attributes.position;
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, (px + pos.getX(i) * PXW / AW) / PXW, 1 - (py - pos.getY(i) * PXH / AH) / PXH);
-  }
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tapeArt, toneMapped: false }));
-  m.position.set((px / PXW - .5) * AW, (.5 - py / PXH) * AH, TD / 2 + 0.02);
-  tapeA.add(m); return m;
+const cas = new THREE.Group(); cas.rotation.z = Math.PI / 2; tapeA.add(cas);
+const W2 = TW / 2, H2 = TH / 2, D2 = TD / 2;
+// two clear shell plates + perimeter wall (the wall carries the head-edge cut)
+part(ext(rr(TW, TH, .28), .14), M.plastic, cas, [0, 0, D2 - .07], [0, 0, 0], 0);
+part(ext(rr(TW, TH, .28), .14), M.plastic, cas, [0, 0, -D2 + .07], [0, 0, 0], 0);
+const wall = rr(TW, TH, .28); wall.holes.push(rr(TW - .36, TH - .36, .16));
+part(ext(wall, TD - .28, 0), M.plasticEdge, cas, [0, 0, 0], [0, 0, 0], 0);
+function rim(parent, w, h, r, d, pos, t = .05) { const s = rr(w + t * 2, h + t * 2, r + t); s.holes.push(rr(w, h, r));
+  const m = new THREE.Mesh(ext(s, d, 0), new THREE.MeshBasicMaterial({ color: INK })); m.position.set(...pos); parent.add(m); return m; }
+rim(cas, TW, TH, .28, TD, [0, 0, 0]);
+// seam line around the waist where the halves meet
+part(new THREE.BoxGeometry(TW + .02, .03, .03), M.dark, cas, [0, H2 + .005, 0], [0, 0, 0], 0);
+// raised moulded ribs across the face (the vertical lines in the drawing)
+[-2.2, -1.25, -.3, .65, 1.6, 2.45].forEach(y => part(new THREE.BoxGeometry(TW - .7, .035, .05), M.plasticEdge, cas, [0, y, D2 + .02], [0, 0, 0], .012));
+// window frame ridge
+const win = rr(4.9, 2.1, .3); win.holes.push(rr(4.6, 1.8, .22));
+
+// screws: boss, head, cross slot
+function screw(x, y, z, dir) {
+  const g = new THREE.Group(); g.position.set(x, y, z); if (dir < 0) g.rotation.y = Math.PI; cas.add(g);
+  part(new THREE.CylinderGeometry(.24, .26, .05, 24), M.plasticEdge, g, [0, 0, 0], [Math.PI / 2, 0, 0], .015);
+  part(new THREE.CylinderGeometry(.16, .17, .07, 24), M.steel, g, [0, 0, .05], [Math.PI / 2, 0, 0], .015);
+  part(new THREE.BoxGeometry(.22, .035, .02), M.dark, g, [0, 0, .09], [0, 0, 0], 0);
+  part(new THREE.BoxGeometry(.035, .22, .02), M.dark, g, [0, 0, .09], [0, 0, 0], 0);
 }
-const hubUp = hubDisc(313, 323, 98), hubDn = hubDisc(305, 733, 96);
-// anime sparkles ✦ around the object
-function starTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.strokeStyle = '#2a2d33'; g.lineWidth = 5;
-  g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 9 : 58; g.lineTo(64 + Math.cos(a - Math.PI / 2) * r, 64 + Math.sin(a - Math.PI / 2) * r); }
-  g.closePath(); g.stroke(); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+[[-4.62, 2.82], [4.62, 2.82], [-4.62, -2.82], [4.62, -2.82], [0, 2.85]].forEach(([x, y]) => { screw(x, y, D2 + .01, 1); screw(x, y, -D2 - .01, -1); });
+// little square inspection windows in the top corners + write-protect notches
+[[-3.9, 2.55], [3.9, 2.55]].forEach(([x, y]) => { const s = rr(.42, .42, .06); s.holes.push(rr(.32, .32, .04)); part(ext(s, .04, 0), M.grey, cas, [x, y, D2 + .02], [0, 0, 0], .01); });
+[-4.15, 4.15].forEach(x => part(new THREE.BoxGeometry(.5, .14, .5), M.dark, cas, [x, H2 - .04, 0], [0, 0, 0], 0));
+// reels: wound pack with grooves + toothed hub with segmented flange
+function reel(x) {
+  const g = new THREE.Group(); g.position.set(x, .35, 0); cas.add(g);
+  const pack = new THREE.Group(); g.add(pack);
+  part(new THREE.CylinderGeometry(1, 1, .36, 72), M.tape, pack, [0, 0, 0], [Math.PI / 2, 0, 0], .025);
+  for (let i = 0; i < 7; i++) part(new THREE.TorusGeometry(.62 + i * .055, .006, 4, 72), i % 3 ? M.tape : M.tapeLight, pack, [0, 0, .185], [0, 0, 0], 0);
+  // hub: ring with six drive teeth inside
+  const hs = new THREE.Shape(); hs.absarc(0, 0, .62, 0, Math.PI * 2);
+  const hole = new THREE.Path(); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 4 < 2 ? .4 : .3; hole.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  hs.holes.push(hole);
+  const hub = part(ext(hs, .5, .015), M.white, g, [0, 0, 0], [0, 0, 0], .02);
+  // segmented flange (the grey blocks round the hub)
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2;
+    part(new THREE.BoxGeometry(.16, .1, .06), M.grey, g, [Math.cos(a) * .72, Math.sin(a) * .72, .2], [0, 0, a + Math.PI / 2], .01); }
+  part(new THREE.TorusGeometry(.62, .02, 6, 64), M.grey, g, [0, 0, .26], [0, 0, 0], 0);
+  g.userData.pack = pack; return g;
 }
+const rUp = reel(2.1), rDn = reel(-2.1);   // +x ends up at the top once stood upright
+// head block: trapezoid with openings, pressure pad + spring, rollers, tape run
+const hsh = new THREE.Shape(); hsh.moveTo(-3.7, 0); hsh.lineTo(3.7, 0); hsh.lineTo(3.05, 1.05); hsh.lineTo(-3.05, 1.05); hsh.closePath();
+part(ext(hsh, TD * .98, .02), M.plasticEdge, cas, [0, -H2 + .02, 0], [0, 0, 0], .025);
+[-2.6, -1.2, 1.2, 2.6].forEach(x => part(new THREE.BoxGeometry(.3, .08, .45), M.dark, cas, [x, -H2 + .03, 0], [0, 0, 0], 0));
+part(new THREE.BoxGeometry(.7, .14, .32), M.felt, cas, [0, -H2 + .1, 0], [0, 0, 0], .015);
+const helix = []; for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 10; helix.push(new THREE.Vector3(Math.cos(a) * .1, -H2 + .2 + i / 60 * .45, Math.sin(a) * .1)); }
+part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 120, .014, 5), M.steel, cas, [0, 0, 0], [0, 0, 0], 0);
+[-3.75, 3.75].forEach(x => { part(new THREE.CylinderGeometry(.24, .24, .62, 28), M.white, cas, [x, -2.35, 0], [Math.PI / 2, 0, 0], .02);
+  part(new THREE.CylinderGeometry(.07, .07, .7, 12), M.steel, cas, [x, -2.35, 0], [Math.PI / 2, 0, 0], 0); });
+const run = new THREE.CatmullRomCurve3([new THREE.Vector3(-3.0, -.4, 0), new THREE.Vector3(-3.95, -2.3, 0), new THREE.Vector3(-3.3, -3.05, 0),
+  new THREE.Vector3(3.3, -3.05, 0), new THREE.Vector3(3.95, -2.3, 0), new THREE.Vector3(3.0, -.4, 0)]);
+part(new THREE.TubeGeometry(run, 120, .03, 6), M.tape, cas, [0, 0, 0], [0, 0, 0], .01);
+// printed lettering on the clear face (printed, as on the real shell)
+const printTex = (() => { const c = document.createElement('canvas'); c.width = 2048; c.height = 1310; const g = c.getContext('2d');
+  const P = (x, y) => [(x + W2) / TW * 2048, (H2 - y) / TH * 1310];
+  g.lineJoin = 'round'; const txt = (s, x, y, f, rot = 0) => { const [px, py] = P(x, y); g.save(); g.translate(px, py); g.rotate(rot);
+    g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.strokeStyle = '#1b1d22'; g.strokeText(s, 0, 0);
+    g.fillStyle = '#fff'; g.fillText(s, 0, 0); g.restore(); };
+  txt('rumahsakit', -.45, 2.15, '800 150px Inter, Arial Black, sans-serif');
+  txt('1+2', -2.0, 1.4, '600 92px Inter, Arial, sans-serif');
+  txt('A', 3.25, -.25, '900 200px Inter, Arial Black, sans-serif', Math.PI / 2);
+  g.strokeStyle = '#fff'; g.lineWidth = 7; [-.15, .2].forEach(y => { [0, 1, 2].forEach(i => { const [a, b] = P(-.5 + i * .14, y + .35 - .9), [c2, d] = P(-.5 + i * .14, y + .35 - .45);
+    g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); }); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+const print = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map: printTex, transparent: true, depthWrite: false, toneMapped: false }));
+print.position.z = D2 + .075; cas.add(print);
+
+/* ---------- case: tray with walls, spindles, hinge; lid with lips and the printed J-card */
+const caseA = new THREE.Group(); caseG.add(caseA); animeParts.push(caseA);
+const WZ = CD * .62, zb = -CD * .19;
+part(new THREE.BoxGeometry(CW, CH, .1), M.plastic, caseA, [0, 0, zb - WZ / 2 + .05], [0, 0, 0], 0);
+part(new THREE.BoxGeometry(CW, .12, WZ), M.plasticEdge, caseA, [0, CH / 2 - .06, zb], [0, 0, 0], .025);
+part(new THREE.BoxGeometry(CW, .12, WZ), M.plasticEdge, caseA, [0, -CH / 2 + .06, zb], [0, 0, 0], .025);
+part(new THREE.BoxGeometry(.12, CH, WZ), M.plasticEdge, caseA, [CW / 2 - .06, 0, zb], [0, 0, 0], .025);
+rim(caseA, CW, CH, .08, WZ, [0, 0, zb], .045);
+// retaining ribs + spindles
+[CH / 2 - .65, -CH / 2 + .65].forEach(y => part(new THREE.BoxGeometry(CW - 1, .1, .5), M.plasticEdge, caseA, [0, y, zb - .1], [0, 0, 0], .015));
+[-1.95, 1.95].forEach(y => part(new THREE.CylinderGeometry(.3, .36, .55, 6), M.white, caseA, [.2, y, zb], [Math.PI / 2, 0, 0], .02));
+// J-card: back panel + spine print + front cover (the printed insert is the one flat thing a real case holds)
+const jc = (w, h, mapMat, pos, rot) => part(new THREE.BoxGeometry(w, h, .025), [M.paper, M.paper, M.paper, M.paper, mapMat, M.paper], caseA, pos, rot, .015);
+const spineTex2 = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 1024; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#f4d3d8'); gr.addColorStop(.6, '#d9506f'); gr.addColorStop(1, '#a8203d');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 1024); g.save(); g.translate(80, 980); g.rotate(-Math.PI / 2); g.fillStyle = '#1b1d22';
+  g.font = '500 58px Inter, sans-serif'; g.fillText('rumahsakit', 0, 0); g.font = '400 44px Inter'; g.fillText('1+2', 640, 0); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+jc(WZ - .1, CH - .3, new THREE.MeshBasicMaterial({ map: spineTex2, toneMapped: false }), [-CW / 2 + .02, 0, zb], [0, -Math.PI / 2, 0]);
+// hinge pins
+[CH / 2 - .8, -CH / 2 + .8].forEach(y => part(new THREE.CylinderGeometry(.15, .15, 1.1, 20), M.white, caseA, [-CW / 2 - .02, y, CD * .12], [0, 0, 0], .03));
+// lid: clear plate + lips on three sides + J-card front under it
+const lidA = new THREE.Group(); lid.add(lidA); animeParts.push(lidA);
+part(new THREE.BoxGeometry(CW, CH, .1), M.plastic, lidA, [0, 0, .33], [0, 0, 0], 0);
+part(new THREE.BoxGeometry(CW, .12, .36), M.plasticEdge, lidA, [0, CH / 2 - .06, .17], [0, 0, 0], .025);
+part(new THREE.BoxGeometry(CW, .12, .36), M.plasticEdge, lidA, [0, -CH / 2 + .06, .17], [0, 0, 0], .025);
+part(new THREE.BoxGeometry(.12, CH, .36), M.plasticEdge, lidA, [CW / 2 - .06, 0, .17], [0, 0, 0], .025);
+rim(lidA, CW, CH, .08, .38, [0, 0, .2], .045);
+// moulded inner frame line seen through the lid (as drawn)
+const fr = rr(CW - .45, CH - .45, .12); fr.holes.push(rr(CW - .6, CH - .6, .1));
+part(ext(fr, .03, 0), M.plasticEdge, lidA, [0, 0, .39], [0, 0, 0], .01);
+const coverMatA = new THREE.MeshToonMaterial({ map: coverTex, gradientMap: toonRamp });
+part(new THREE.BoxGeometry(CW - .4, CH - .4, .025), [M.paper, M.paper, M.paper, M.paper, coverMatA, M.paper], lidA, [0, 0, .25], [0, 0, 0], .015);
+
+/* ---------- finish: sparkles, flat shadow, glint sweep */
+function starTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.strokeStyle = '#2a2d33'; g.lineWidth = 5; g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 9 : 58; g.lineTo(64 + Math.cos(a - Math.PI / 2) * r, 64 + Math.sin(a - Math.PI / 2) * r); }
+  g.closePath(); g.stroke(); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 const sparkMat = new THREE.SpriteMaterial({ map: starTex(), transparent: true, depthWrite: false, toneMapped: false });
 const sparkles = [[-7.6, 5.2, 1], [-1.4, 4.4, 1.2], [3.2, 3.6, 1.1], [7.4, -2.6, 1], [-6.3, -4.8, .8], [6.8, 4.6, .7]].map(([x, y, z], i) => {
-  const s = new THREE.Sprite(sparkMat.clone()); s.position.set(x, y, z); s.userData.ph = i * 1.7; exhibit.add(s); animeParts.push(s); return s;
-});
-// flat anime drop-shadow like the drawing
+  const s = new THREE.Sprite(sparkMat.clone()); s.position.set(x, y, z); s.userData.ph = i * 1.7; exhibit.add(s); animeParts.push(s); return s; });
 const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x9aa4b8, transparent: true, opacity: .28, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2; blob.scale.set(10, 2.2, 1); blob.position.set(-1, -6.15, 1.5); scene.add(blob); animeParts.push(blob);
-
-let anime = true;
-function setStyle(a) {
-  anime = a;
-  realParts.forEach(o => o.visible = !a);
-  animeParts.forEach(o => o.visible = a);
-  edgeGlow.visible = true;
-}
-setStyle(true);
-
-/* ------------------------------------------------------------------ ANIME v2: anatomy, volume, finish */
-const TOON = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp, ...o });
-function inked(geo, mat, parent, ink = 1.06) {
-  const m = new THREE.Mesh(geo, mat); m.castShadow = true; parent.add(m); animeParts.push(m);
-  const o = new THREE.Mesh(geo, inkMat); o.scale.setScalar(ink); m.add(o);
-  return m;
-}
-// shell sides: two moulded halves meeting at an inked seam
-function sideTex(vertical) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
-  const gr = vertical ? g.createLinearGradient(0, 0, 256, 0) : g.createLinearGradient(0, 0, 0, 256);
-  gr.addColorStop(0, '#c4cfdb'); gr.addColorStop(.18, '#eef3f8'); gr.addColorStop(.47, '#d9e2ec');
-  gr.addColorStop(.53, '#d1dbe6'); gr.addColorStop(.82, '#eef3f8'); gr.addColorStop(1, '#b8c4d2');
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#2a2e36';
-  if (vertical) { g.fillRect(126, 0, 4, 256); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(40, 0, 3, 256); g.fillRect(170, 0, 2, 256); }
-  else { g.fillRect(0, 126, 256, 4); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 40, 256, 3); g.fillRect(0, 170, 256, 2); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const sideV = new THREE.MeshToonMaterial({ map: sideTex(true), gradientMap: toonRamp });
-const sideH = new THREE.MeshToonMaterial({ map: sideTex(false), gradientMap: toonRamp });
-// swap the flat cassette block for a seamed one; the face becomes a layered, see-through window
-tapeA.children.slice(0, 2).forEach(o => { o.visible = false; animeParts.splice(animeParts.indexOf(o), 1); });
-const shellA = new THREE.Mesh(new RoundedBoxGeometry(TH, TW, TD, 4, 0.2), [sideV, sideV, sideH, sideH, new THREE.MeshBasicMaterial({ visible: false }), backToon]);
-shellA.castShadow = true; tapeA.add(shellA);
-const shellInk = new THREE.Mesh(new RoundedBoxGeometry(TH + .09, TW + .09, TD + .09, 4, 0.24), inkMat); tapeA.add(shellInk);
-tapeFace.material = artMat(artTex('assets/tape-front.png')); tapeFace.material.alphaTest = 0.35;
-// inner back wall seen through the window
-const innerWall = new THREE.Mesh(new THREE.PlaneGeometry(AW - .5, AH - .6), new THREE.MeshBasicMaterial({ map: tapeArt, color: 0x9aa6b6, toneMapped: false, transparent: true, alphaTest: .5 }));
-innerWall.position.z = -TD / 2 + 0.12; tapeA.add(innerWall);
-// 3D tape packs with wound-groove lines, sitting inside the shell
-function grooveTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  const r = g.createRadialGradient(256, 256, 60, 256, 256, 256);
-  r.addColorStop(0, '#5a3d30'); r.addColorStop(.7, '#3b281f'); r.addColorStop(1, '#24170f');
-  g.fillStyle = r; g.beginPath(); g.arc(256, 256, 256, 0, 7); g.fill();
-  for (let i = 0; i < 26; i++) { g.strokeStyle = i % 4 ? 'rgba(20,10,6,.35)' : 'rgba(140,100,80,.35)'; g.lineWidth = i % 4 ? 1.5 : 2.5;
-    g.beginPath(); g.arc(256, 256, 70 + i * 7 + Math.random() * 3, 0, 7); g.stroke(); }
-  g.fillStyle = 'rgba(255,230,210,.28)'; g.beginPath(); g.ellipse(190, 150, 120, 26, -0.7, 0, 7); g.fill(); // anime sheen
-  g.strokeStyle = '#140b07'; g.lineWidth = 8; g.beginPath(); g.arc(256, 256, 252, 0, 7); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const gTex = grooveTex(), packZ = TD / 2 - 0.42;
-function pack(px, py) {
-  const g = new THREE.Group(); g.position.set((px / PXW - .5) * AW, (.5 - py / PXH) * AH, packZ); tapeA.add(g);
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.42, 64, 1, true), TOON(0x2c1c14)); side.rotation.x = Math.PI / 2; g.add(side);
-  const face = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ map: gTex, toneMapped: false })); face.position.z = 0.211; g.add(face);
-  return g;
-}
-const packUp = pack(313, 323), packDn = pack(305, 733);
-[hubUp, hubDn].forEach(h => { h.position.z = packZ + 0.24; });
-// white hub barrels give the hubs real depth
-[[313, 323], [305, 733]].forEach(([px, py]) => {
-  const b = inked(new THREE.CylinderGeometry(0.93, 0.93, 0.5, 48, 1, true), TOON(0xe9edf2, { side: THREE.DoubleSide }), tapeA, 1.03);
-  b.rotation.x = Math.PI / 2; b.position.set((px / PXW - .5) * AW, (.5 - py / PXH) * AH, packZ);
-});
-// side "A", printed on the glass
-const aTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.translate(128, 128); g.rotate(Math.PI / 2); g.font = '900 200px Inter, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 14; g.strokeStyle = '#1b1d22'; g.strokeText('A', 0, 8); g.fillStyle = '#fff'; g.fillText('A', 0, 8);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const aDecal = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: aTex, transparent: true, toneMapped: false }));
-aDecal.position.set((320 / PXW - .5) * AW, (.5 - 192 / PXH) * AH, TD / 2 + 0.03); tapeA.add(aDecal);
-// head-edge detail: capstan holes + pressure pad on the right edge
-[-2.9, -1.2, 1.2, 2.9].forEach(y => {
-  const h = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, 0.34), new THREE.MeshBasicMaterial({ color: 0x3a3f48 }));
-  h.position.set(TH / 2 + 0.006, y, 0); tapeA.add(h);
-});
-const pad = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.22), TOON(0x7a5a3c)); pad.position.set(TH / 2 + 0.006, 0, 0); tapeA.add(pad);
-
-// case anatomy: hinge pins, spine J-card, spindle posts
-[CH / 2 - 0.8, -CH / 2 + 0.8].forEach(y => {
-  const k = inked(new THREE.CylinderGeometry(0.16, 0.16, 1.1, 20), TOON(0xe6ecf2), caseG, 1.08);
-  k.position.set(-CW / 2 - 0.02, y, CD * 0.12);
-});
-const spineTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 1024; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 1024); gr.addColorStop(0, '#f2c9cf'); gr.addColorStop(.6, '#d9506f'); gr.addColorStop(1, '#a8203d');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 1024);
-  g.save(); g.translate(78, 980); g.rotate(-Math.PI / 2); g.fillStyle = '#1b1d22'; g.font = '500 58px Inter, sans-serif';
-  g.fillText('rumahsakit', 0, 0); g.font = '400 44px Inter'; g.fillText('1+2', 640, 0); g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const spineA = new THREE.Mesh(new THREE.PlaneGeometry(CD * 0.58, CH - 0.5), new THREE.MeshBasicMaterial({ map: spineTex, toneMapped: false }));
-spineA.rotation.y = -Math.PI / 2; spineA.position.set(-CW / 2 - 0.035, 0, -CD * 0.19); caseG.add(spineA); animeParts.push(spineA);
-[-1.95, 1.95].forEach(y => {
-  const p = inked(new THREE.CylinderGeometry(0.32, 0.36, 0.5, 6), TOON(0xf1f4f8), caseG, 1.08);
-  p.rotation.x = Math.PI / 2; p.position.set(0.2, y, 0.05);
-});
-const trayFloor = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.5, CH - 0.6), new THREE.MeshBasicMaterial({ map: caseArt, color: 0xc8ced8, toneMapped: false, transparent: true, alphaTest: .5 }));
-trayFloor.position.z = -0.17; caseG.add(trayFloor); animeParts.push(trayFloor);
-
-// anime glint: a bright diagonal bar that sweeps across the plastic every few seconds
 const glintU = { uT: { value: 0 } };
 const glintMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: glintU,
   vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform float uT; varying vec2 vU; void main(){ float x = vU.x + vU.y*.6 - (uT*2.6-.6);
-    float a = smoothstep(.035,.0,abs(x)) + smoothstep(.012,.0,abs(x-.08))*.8; gl_FragColor = vec4(vec3(1.), a*.4); }` });
-const glintT = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), glintMat); glintT.position.z = TD / 2 + 0.04; tapeA.add(glintT);
-const glintC = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), glintMat); glintC.position.z = 0.38; lid.add(glintC); animeParts.push(glintC);
-setStyle(anime);
+    float a = smoothstep(.035,.0,abs(x)) + smoothstep(.012,.0,abs(x-.08))*.8; gl_FragColor = vec4(vec3(1.), a*.45); }` });
+const gT = new THREE.Mesh(new THREE.PlaneGeometry(TH, TW), glintMat); gT.position.z = D2 + .09; tapeA.add(gT);
+const gC = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), glintMat); gC.position.z = .4; lidA.add(gC);
+
+let anime = true;
+function setStyle(a) { anime = a; realParts.forEach(o => o.visible = !a); animeParts.forEach(o => o.visible = a); }
+setStyle(true);
 
 /* ------------------------------------------------------------------ atmospherics */
 // dust / stars
@@ -734,10 +724,9 @@ function tick() {
   reelL.rotation.z -= dt * S.reelSpeed / rL; reelR.rotation.z -= dt * S.reelSpeed / rR;
 
   const uR = 1 - tt;
-  const rU = 1.5 + 0.5 * uR, rD = 1.5 + 0.5 * (1 - uR);
-  packUp.scale.set(rU * 0.99, rU * 0.99, 1); packDn.scale.set(rD * 0.99, rD * 0.99, 1);
-  hubUp.rotation.z -= dt * S.reelSpeed / rU; hubDn.rotation.z -= dt * S.reelSpeed / rD;
-  packUp.rotation.z = hubUp.rotation.z; packDn.rotation.z = hubDn.rotation.z;
+  const kU = 1.5 + 0.5 * uR, kD = 1.5 + 0.5 * (1 - uR);
+  rUp.userData.pack.scale.set(kU, kU, 1); rDn.userData.pack.scale.set(kD, kD, 1);
+  rUp.rotation.z -= dt * S.reelSpeed / kU; rDn.rotation.z -= dt * S.reelSpeed / kD;
   glintU.uT.value = ((t * 0.16) % 2.4);
   sparkles.forEach(sp => { const k = Math.max(0, Math.sin(t * 1.6 + sp.userData.ph)); sp.scale.setScalar(0.25 + k * 0.75); sp.material.rotation = t * .3 + sp.userData.ph; sp.material.opacity = k; });
   blob.material.opacity = anime ? Math.min(C.shadow * 1.6 + 0.05, .35) : 0;
