@@ -81,6 +81,7 @@
   <button id="bOpen">Open case</button>
   <button id="bInsert">Insert tape</button>
   <button id="bSpin" class="on">Rotate</button>
+  <a href="sheet.html" id="bSheet" style="all:unset;cursor:pointer;font-size:10px;letter-spacing:.2em;text-transform:uppercase;padding:11px 16px;border:1px solid var(--line);border-radius:40px">Asset sheet →</a>
 </div>
 <div id="hint" class="ui">Drag to orbit · Scroll to zoom · ← → rooms</div>
 
@@ -93,6 +94,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 /* ------------------------------------------------------------------ setup */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -361,14 +365,22 @@ const M = {
   paper: PHYS(0xf1ece6, { roughness: .8 })
 };
 // outline by inverted hull: offset in world units so thin and thick parts read alike
-function ink(mesh, w = 0.035) {
-  w *= 0.6;
-  const g = mesh.geometry; g.computeBoundingBox();
-  const s = new THREE.Vector3(); g.boundingBox.getSize(s);
-  const o = new THREE.Mesh(g, inkMat);
-  o.scale.set(1 + 2 * w / Math.max(s.x, .01), 1 + 2 * w / Math.max(s.y, .01), 1 + 2 * w / Math.max(s.z, .01));
-  mesh.add(o); return mesh;
+// ink: continuous lines on every hard edge, tinted from each part's colour (same system as the asset sheet)
+const inkLines = [], lineMats = new Map();
+function inkFor(mat, w) {
+  const m0 = Array.isArray(mat) ? mat[4] || mat[0] : mat;
+  const c = (m0?.color || new THREE.Color(0x888888)).clone(), hsl = {}; c.getHSL(hsl);
+  c.setHSL(hsl.h, Math.min(hsl.s * 1.1, .9), Math.min(hsl.l * .28, .16));
+  if (m0 === M.plastic || m0 === M.plasticEdge) c.set(0x26303c);
+  const k = c.getHexString() + w;
+  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true, transparent: true, opacity: 1, depthWrite: false, toneMapped: false }));
+  return lineMats.get(k);
 }
+function edgeLines(geo, mat, w, angle = 28) {
+  const l = new LineSegments2(new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(geo, angle)), inkFor(mat, w));
+  l.renderOrder = 10; inkLines.push(l); return l;
+}
+function ink(mesh, w = 0.035) { mesh.add(edgeLines(mesh.geometry, mesh.material, Math.max(w * 1.2, .028))); return mesh; }
 function part(geo, mat, parent, pos = [0, 0, 0], rot = [0, 0, 0], w = 0.035) {
   const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.rotation.set(...rot); m.castShadow = mat !== M.plastic;
   parent.add(m); if (w) ink(m, w); return m;
@@ -388,8 +400,8 @@ part(ext(rr(TW, TH, .28), .14), M.plastic, cas, [0, 0, D2 - .07], [0, 0, 0], 0);
 part(ext(rr(TW, TH, .28), .14), M.plastic, cas, [0, 0, -D2 + .07], [0, 0, 0], 0);
 const wall = rr(TW, TH, .28); wall.holes.push(rr(TW - .36, TH - .36, .16));
 part(ext(wall, TD - .28, 0), M.plasticEdge, cas, [0, 0, 0], [0, 0, 0], 0);
-function rim(parent, w, h, r, d, pos, t = .05) { t *= .55; const s = rr(w + t * 2, h + t * 2, r + t); s.holes.push(rr(w, h, r));
-  const m = new THREE.Mesh(ext(s, d, 0), new THREE.MeshBasicMaterial({ color: INK })); m.position.set(...pos); parent.add(m); return m; }
+function rim(parent, w, h, r, d, pos) {
+  const l = edgeLines(ext(rr(w, h, r), d, 0), M.plasticEdge, .05, 20); l.position.set(...pos); parent.add(l); }
 rim(cas, TW, TH, .28, TD, [0, 0, 0]);
 // seam line around the waist where the halves meet
 part(new THREE.BoxGeometry(TW + .02, .03, .03), M.dark, cas, [0, H2 + .005, 0], [0, 0, 0], 0);
@@ -453,7 +465,7 @@ const printTex = (() => { const c = document.createElement('canvas'); c.width = 
     g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); }); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
 const print = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map: printTex, transparent: true, depthWrite: false, toneMapped: false }));
-print.position.z = D2 + .075; cas.add(print);
+print.position.z = D2 + .075; print.renderOrder = 20; cas.add(print);
 
 /* ---------- case: tray with walls, spindles, hinge; lid with lips and the printed J-card */
 const caseA = new THREE.Group(); caseG.add(caseA); animeParts.push(caseA);
@@ -507,6 +519,9 @@ const glintMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false
 const gT = new THREE.Mesh(new THREE.PlaneGeometry(TH, TW), glintMat); gT.position.z = D2 + .09; tapeA.add(gT);
 const gC = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), glintMat); gC.position.z = .4; lidA.add(gC);
 
+// surfaces sit a hair behind their ink so lines never dash
+scene.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+  m.polygonOffset = true; m.polygonOffsetFactor = 1.5; m.polygonOffsetUnits = 2; }); });
 let anime = true;
 function setStyle(a) { anime = a; realParts.forEach(o => o.visible = !a); animeParts.forEach(o => o.visible = a); }
 setStyle(true);
@@ -790,6 +805,7 @@ function tick() {
     camFly -= dt * 0.55; if (camera.position.distanceTo(camGoal) < 0.05) camFly = 0;
   }
   controls.update();
+  lineMats.forEach(m => m.resolution.set(innerWidth, innerHeight));
   composer.render();
   requestAnimationFrame(tick);
 }
