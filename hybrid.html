@@ -40,7 +40,7 @@
     border:1px solid var(--line);border-radius:40px;backdrop-filter:blur(8px);transition:background .3s,color .3s}
   #controls button:hover,#controls button.on{background:var(--ink);color:var(--paper)}
   body.dark #controls button:hover,body.dark #controls button.on{color:#111}
-  #hint{left:50%;bottom:30px;transform:translateX(-50%);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+  #hint{left:50%;bottom:78px;transform:translateX(-50%);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
   #veil{position:fixed;inset:0;z-index:10;background:#f5f3ef;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:18px;transition:opacity 1.4s ease .2s;font-family:'Cormorant Garamond',serif;color:#161616}
   #veil h2{font-weight:400;font-size:clamp(40px,7vw,86px);letter-spacing:.02em}
@@ -81,9 +81,10 @@
   <button id="bOpen">Open case</button>
   <button id="bInsert">Insert tape</button>
   <button id="bSpin" class="on">Rotate</button>
+  <button id="bMode" title="Switch between hybrid and realistic (R)">Mode: Hybrid</button>
   <a href="sheet.html" id="bSheet" style="all:unset;cursor:pointer;font-size:10px;letter-spacing:.2em;text-transform:uppercase;padding:11px 16px;border:1px solid var(--line);border-radius:40px">Asset sheet →</a>
 </div>
-<div id="hint" class="ui">Drag to orbit · Scroll to zoom · ← → rooms</div>
+<div id="hint" class="ui">Drag to orbit · Scroll to zoom · ← → rooms · R mode</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -654,6 +655,9 @@ bPlay.onclick = () => { S.playing = !S.playing; S.playing ? audioStart() : audio
 bOpen.onclick = () => { const o = S.open ?? (layouts[rooms[S.room].layout].lid !== 0); S.open = !o; if (!S.open) S.insert = false; syncButtons(); };
 bIns.onclick = () => { S.insert = !S.insert; if (S.insert) S.open = true; syncButtons(); };
 bSpin.onclick = () => { S.rot = !S.rot; syncButtons(); };
+const bMode = document.getElementById('bMode');
+bMode.onclick = () => { setStyle(!anime); bMode.textContent = 'Mode: ' + (anime ? 'Hybrid' : 'Realistic'); };
+addEventListener('keydown', e => { if (e.key === 'r' || e.key === 'R') bMode.click(); });
 
 addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') goRoom(S.room + 1);
