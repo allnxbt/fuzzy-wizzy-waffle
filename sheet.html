@@ -125,13 +125,15 @@ const inkLines = [], lineMats = new Map();
 function inkFor(mat, w) {
   const base = (Array.isArray(mat) ? mat[4] || mat[0] : mat)?.color || new THREE.Color(0x888888);
   const c = base.clone(), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(hsl.s * 1.1, .9), Math.min(hsl.l * .28, .16));
+  const m0 = Array.isArray(mat) ? mat[4] || mat[0] : mat;
+  if (m0 === M.plastic || m0 === M.plasticEdge) c.set(0x26303c); // plastic: dark slate, still blue-tinted like the shell
   const k = c.getHexString() + w;
-  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true }));
+  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true, transparent: true, opacity: 1, depthWrite: false }));
   return lineMats.get(k);
 }
 function edgeLines(geo, mat, w, angle = 28) {
   const g = new LineSegmentsGeometry().fromEdgesGeometry(new THREE.EdgesGeometry(geo, angle));
-  const l = new LineSegments2(g, inkFor(mat, w)); l.renderOrder = 2; inkLines.push(l); return l;
+  const l = new LineSegments2(g, inkFor(mat, w)); l.renderOrder = 10; inkLines.push(l); return l;
 }
 function ink(mesh, w = 0.035) { mesh.add(edgeLines(mesh.geometry, mesh.material, Math.max(w * 1.9, .045))); return mesh; }
 function part(geo, mat, parent, pos = [0, 0, 0], rot = [0, 0, 0], w = 0.035) {
@@ -223,7 +225,7 @@ const printTex = (() => { const c = document.createElement('canvas'); c.width = 
     g.beginPath(); g.moveTo(a, b); g.lineTo(c2, d); g.stroke(); }); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
 const print = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), new THREE.MeshBasicMaterial({ map: printTex, transparent: true, depthWrite: false, toneMapped: false }));
-print.position.z = D2 + .075; cas.add(print);
+print.position.z = D2 + .075; print.renderOrder = 20; cas.add(print);
 
 /* ---------- case: tray with walls, spindles, hinge; lid with lips and the printed J-card */
 const caseA = new THREE.Group(); caseG.add(caseA); animeParts.push(caseA);
