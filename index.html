@@ -81,8 +81,9 @@
   <button id="bOpen">Open case</button>
   <button id="bInsert">Insert tape</button>
   <button id="bSpin" class="on">Rotate</button>
+  <button id="bStyle" class="on">Anime</button>
 </div>
-<div id="hint" class="ui">Drag to orbit · Scroll to zoom · ← → to change rooms</div>
+<div id="hint" class="ui">Drag to orbit · Scroll to zoom · ← → rooms · S style</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -338,6 +339,83 @@ for (const [x, y] of [[-4.6, 2.85], [4.6, 2.85], [-4.6, -2.85], [4.6, -2.85], [0
 const tapeEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(TW, TH, TD)), edgeGlow);
 body.add(tapeEdges);
 
+
+/* ------------------------------------------------------------------ ANIME STYLE: the illustration itself, cel-shaded + inked */
+const realParts = [tray, lidShell, cover, spine, shell, head, windowFrame, label, reelL, reelR, tapePath,
+  ...body.children.filter(o => o.geometry && (o.geometry.type === 'CylinderGeometry' || o.geometry.type === 'BoxGeometry') && o !== tapeEdges),
+  ...caseG.children.filter(o => o.geometry && o.geometry.type === 'BoxGeometry')];
+const animeParts = [];
+const toonRamp = (() => { const d = new Uint8Array([90, 170, 255]); const t = new THREE.DataTexture(d, 3, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
+const inkMat = new THREE.MeshBasicMaterial({ color: 0x1b1d22, side: THREE.BackSide });
+const sideToon = new THREE.MeshToonMaterial({ color: 0xdfe7f0, gradientMap: toonRamp, transparent: true, opacity: 0.92 });
+const backToon = new THREE.MeshToonMaterial({ color: 0xc9d3de, gradientMap: toonRamp });
+function artTex(url) { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
+const caseArt = artTex('assets/case-art.png'), tapeArt = artTex('assets/tape-art.png');
+const artMat = map => new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.5, toneMapped: false });
+
+// inked block: rounded box body + back-face hull for the outline
+function inkedBlock(w, h, d, r, parent, z = 0, ink = 0.06) {
+  const g = new RoundedBoxGeometry(w, h, d, 3, r);
+  const m = new THREE.Mesh(g, [sideToon, sideToon, sideToon, sideToon, backToon, backToon]);
+  m.position.z = z; m.castShadow = true; parent.add(m); animeParts.push(m);
+  const o = new THREE.Mesh(new RoundedBoxGeometry(w + ink * 2, h + ink * 2, d + ink * 2, 3, r + ink), inkMat);
+  o.position.z = z; parent.add(o); animeParts.push(o);
+  return m;
+}
+// case: tray on the base, illustrated front on the lid
+inkedBlock(CW, CH, CD * 0.62, 0.16, caseG, -CD * 0.19);
+inkedBlock(CW, CH, 0.3, 0.12, lid, 0.2, 0.05);
+const caseFace = new THREE.Mesh(new THREE.PlaneGeometry(CW + 0.08, CH + 0.08), artMat(caseArt));
+caseFace.position.z = 0.36; lid.add(caseFace); animeParts.push(caseFace);
+const caseInside = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.5, CH - 0.6), new THREE.MeshBasicMaterial({ map: coverTex, side: THREE.BackSide, toneMapped: false }));
+caseInside.position.z = 0.04; lid.add(caseInside); animeParts.push(caseInside);
+// cassette: inked shell + the drawn face
+const tapeA = new THREE.Group(); tapeG.add(tapeA); animeParts.push(tapeA);
+inkedBlock(TH, TW, TD, 0.18, tapeA, 0, 0.06);
+const AW = TH + 0.1, AH = TW + 0.1;
+const tapeFace = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), artMat(tapeArt));
+tapeFace.position.z = TD / 2 + 0.01; tapeA.add(tapeFace);
+// back face: mirrored, toned-down drawing so turning it around still reads as the same object
+const tapeBack = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), new THREE.MeshBasicMaterial({ map: tapeArt, transparent: true, alphaTest: .5, color: 0xd8dde6, toneMapped: false }));
+tapeBack.rotation.y = Math.PI; tapeBack.position.z = -TD / 2 - 0.01; tapeA.add(tapeBack);
+// spinning hubs: discs cut from the drawing itself, so the inked hubs really turn
+const PXW = 704, PXH = 1056;
+function hubDisc(px, py, pr) {
+  const g = new THREE.CircleGeometry(pr * AW / PXW, 64), uv = g.attributes.uv, pos = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (px + pos.getX(i) * PXW / AW) / PXW, 1 - (py - pos.getY(i) * PXH / AH) / PXH);
+  }
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tapeArt, toneMapped: false }));
+  m.position.set((px / PXW - .5) * AW, (.5 - py / PXH) * AH, TD / 2 + 0.02);
+  tapeA.add(m); return m;
+}
+const hubUp = hubDisc(313, 323, 98), hubDn = hubDisc(305, 733, 96);
+// anime sparkles ✦ around the object
+function starTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.strokeStyle = '#2a2d33'; g.lineWidth = 5;
+  g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 9 : 58; g.lineTo(64 + Math.cos(a - Math.PI / 2) * r, 64 + Math.sin(a - Math.PI / 2) * r); }
+  g.closePath(); g.stroke(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const sparkMat = new THREE.SpriteMaterial({ map: starTex(), transparent: true, depthWrite: false, toneMapped: false });
+const sparkles = [[-7.6, 5.2, 1], [-1.4, 4.4, 1.2], [3.2, 3.6, 1.1], [7.4, -2.6, 1], [-6.3, -4.8, .8], [6.8, 4.6, .7]].map(([x, y, z], i) => {
+  const s = new THREE.Sprite(sparkMat.clone()); s.position.set(x, y, z); s.userData.ph = i * 1.7; exhibit.add(s); animeParts.push(s); return s;
+});
+// flat anime drop-shadow like the drawing
+const blob = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x9aa4b8, transparent: true, opacity: .28, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.scale.set(10, 2.2, 1); blob.position.set(-1, -6.15, 1.5); scene.add(blob); animeParts.push(blob);
+
+let anime = true;
+function setStyle(a) {
+  anime = a;
+  realParts.forEach(o => o.visible = !a);
+  animeParts.forEach(o => o.visible = a);
+  edgeGlow.visible = true;
+}
+setStyle(true);
+
 /* ------------------------------------------------------------------ atmospherics */
 // dust / stars
 const DUST = 900;
@@ -382,7 +460,7 @@ const rooms = [
   { name: 'Gallery', sub: 'White Cube', dark: false,
     meta: 'Polystyrene, magnetic tape, offset print<br>Case 70 × 110 × 17 mm · C-60',
     text: 'Presented as found: the object and its sleeve at rest, side by side, under a north-facing light. The petal is enlarged until it becomes a landscape.',
-    a: '#f7f5f1', b: '#e9e5de', c: '#ffffff', mode: 0, env: 1.0, exp: 1.0, key: 2.2, hemi: .9, spot: 0, rim: 0, bloom: 0.0,
+    a: '#ffffff', b: '#f1f2f5', c: '#ffffff', mode: 0, env: 1.0, exp: 1.0, key: 2.2, hemi: .9, spot: 0, rim: 0, bloom: 0.0,
     shadow: .16, grid: 0, dust: 0, petals: 0, rings: 0, ribbon: 0, glow: 0, layout: 'side', cam: [3, 2, 40], float: .15, spin: .12, reel: .6 },
   { name: 'Bloom', sub: 'Hibiscus Weather', dark: false,
     meta: 'Rain of 260 petals, rendered in real time<br>After the cover photograph',
@@ -466,6 +544,9 @@ bPlay.onclick = () => { S.playing = !S.playing; S.playing ? audioStart() : audio
 bOpen.onclick = () => { const o = S.open ?? (layouts[rooms[S.room].layout].lid !== 0); S.open = !o; if (!S.open) S.insert = false; syncButtons(); };
 bIns.onclick = () => { S.insert = !S.insert; if (S.insert) S.open = true; syncButtons(); };
 bSpin.onclick = () => { S.rot = !S.rot; syncButtons(); };
+const bStyle = document.getElementById('bStyle');
+bStyle.onclick = () => { setStyle(!anime); bStyle.textContent = anime ? 'Anime' : 'Realistic'; };
+addEventListener('keydown', e => { if (e.key === 's') bStyle.click(); });
 addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') goRoom(S.room + 1);
   if (e.key === 'ArrowLeft') goRoom(S.room - 1);
@@ -552,6 +633,11 @@ function tick() {
   reelL.userData.pack.scale.set(rL, 1, rL); reelR.userData.pack.scale.set(rR, 1, rR);
   reelL.rotation.z -= dt * S.reelSpeed / rL; reelR.rotation.z -= dt * S.reelSpeed / rR;
 
+  hubUp.rotation.z -= dt * S.reelSpeed / rL; hubDn.rotation.z -= dt * S.reelSpeed / rR;
+  sparkles.forEach(sp => { const k = Math.max(0, Math.sin(t * 1.6 + sp.userData.ph)); sp.scale.setScalar(0.25 + k * 0.75); sp.material.rotation = t * .3 + sp.userData.ph; sp.material.opacity = k; });
+  blob.material.opacity = anime ? Math.min(C.shadow * 1.6 + 0.05, .35) : 0;
+  blob.material.color.set(R.dark ? 0x000000 : 0x9aa4b8);
+  bloom.threshold = anime ? 0.98 : 0.85;
   // spotlight follows the case
   spot.target.position.copy(caseG.getWorldPosition(tmpV));
 
