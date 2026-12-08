@@ -126,7 +126,7 @@ function inkFor(mat, w) {
   const base = (Array.isArray(mat) ? mat[4] || mat[0] : mat)?.color || new THREE.Color(0x888888);
   const c = base.clone(), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(hsl.s * 1.1, .9), Math.min(hsl.l * .28, .16));
   const k = c.getHexString() + w;
-  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true, transparent: true, opacity: .95 }));
+  if (!lineMats.has(k)) lineMats.set(k, new LineMaterial({ color: c, linewidth: w, worldUnits: true }));
   return lineMats.get(k);
 }
 function edgeLines(geo, mat, w, angle = 28) {
@@ -271,6 +271,9 @@ part(new THREE.BoxGeometry(CW - .26, CH - .26, .025), [M.paper, M.paper, M.paper
 const inkMeshes = inkLines;
 const wireMat = new THREE.MeshBasicMaterial({ color: 0x55585e, wireframe: true, transparent: true, opacity: .55 });
 
+// push every surface back a hair so the ink lines never z-fight with it (that was the dashing)
+scene.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+  m.polygonOffset = true; m.polygonOffsetFactor = 1.5; m.polygonOffsetUnits = 2; }); });
 /* views: state + camera */
 const ortho = (w, h) => { const c = new THREE.PerspectiveCamera(24, 1, .1, 300); c.userData.w = w; c.userData.h = h; c.userData.fit = true; return c; };
 const tilt = (x, y, z, yaw = .42, pitch = .2) => { const v = new THREE.Vector3(x, y, z).normalize();
