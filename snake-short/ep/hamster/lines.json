@@ -1,0 +1,57 @@
+[
+ {
+  "id": "intro",
+  "text": "Six hamster myths almost everyone believes. And one that's actually true.",
+  "s": 0.0,
+  "e": 5.5
+ },
+ {
+  "id": "held",
+  "text": "Myth one: hamsters love being held. False. To a hamster, a hand coming from above looks like a hawk. Let it climb onto your flat palm instead.",
+  "s": 5.95,
+  "e": 15.902,
+  "claimEnd": 8.452
+ },
+ {
+  "id": "wheel",
+  "text": "Myth two: any wheel will do. False. A small wheel bends its back with every step. A Syrian hamster needs a wheel at least eleven inches wide.",
+  "s": 16.352,
+  "e": 26.233,
+  "claimEnd": 18.353
+ },
+ {
+  "id": "dust",
+  "text": "Myth three: hamsters need a dust bath. False. Dust clogs their tiny lungs. Give them a bowl of clean sand instead.",
+  "s": 26.683,
+  "e": 35.523,
+  "claimEnd": 29.688
+ },
+ {
+  "id": "pair",
+  "text": "Myth four: two hamsters keep each other company. False. Syrian hamsters live alone, and roommates fight. One hamster, one home.",
+  "s": 35.973,
+  "e": 44.594,
+  "claimEnd": 39.296
+ },
+ {
+  "id": "ball",
+  "text": "Myth five: hamster balls are great exercise. False. Inside, it can't see, it overheats, and it can't stop. A bigger cage is the better workout.",
+  "s": 45.044,
+  "e": 56.794,
+  "claimEnd": 48.732
+ },
+ {
+  "id": "sleep",
+  "text": "Myth six: hamsters sleep at night. False. They sleep all day and wake up at dusk. Never wake a sleeping hamster.",
+  "s": 57.244,
+  "e": 66.026,
+  "claimEnd": 59.964
+ },
+ {
+  "id": "teeth",
+  "text": "And one that's true: their teeth never stop growing. True. That's why they need wood to chew, every single day. Save this for your hamster.",
+  "s": 66.476,
+  "e": 75.856,
+  "claimEnd": 70.055
+ }
+]

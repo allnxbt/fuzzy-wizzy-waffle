@@ -1,0 +1,10 @@
+[
+ {"id": "intro", "text": "Six hamster myths almost everyone believes. And one that's actually true."},
+ {"id": "held",  "claim": "Myth one: hamsters love being held.", "text": "Myth one: hamsters love being held. False. To a hamster, a hand coming from above looks like a hawk. Let it climb onto your flat palm instead."},
+ {"id": "wheel", "claim": "Myth two: any wheel will do.", "text": "Myth two: any wheel will do. False. A small wheel bends its back with every step. A Syrian hamster needs a wheel at least eleven inches wide."},
+ {"id": "dust",  "claim": "Myth three: hamsters need a dust bath.", "text": "Myth three: hamsters need a dust bath. False. Dust clogs their tiny lungs. Give them a bowl of clean sand instead."},
+ {"id": "pair",  "claim": "Myth four: two hamsters keep each other company.", "text": "Myth four: two hamsters keep each other company. False. Syrian hamsters live alone, and roommates fight. One hamster, one home."},
+ {"id": "ball",  "claim": "Myth five: hamster balls are great exercise.", "text": "Myth five: hamster balls are great exercise. False. Inside, it can't see, it overheats, and it can't stop. A bigger cage is the better workout."},
+ {"id": "sleep", "claim": "Myth six: hamsters sleep at night.", "text": "Myth six: hamsters sleep at night. False. They sleep all day and wake up at dusk. Never wake a sleeping hamster."},
+ {"id": "teeth", "claim": "And one that's true: their teeth never stop growing.", "text": "And one that's true: their teeth never stop growing. True. That's why they need wood to chew, every single day. Save this for your hamster."}
+]

@@ -18,6 +18,10 @@
 <body>
 <div id="stage"></div>
 <div id="hint">click to play with sound</div>
-<script type="module" src="./scene3d.js"></script>
+<script type="module">
+  // ?ep=hamster loads the hamster myths episode; default is the snake scene
+  const ep = new URLSearchParams(location.search).get('ep');
+  import(ep === 'hamster' ? './hamster.js' : './scene3d.js');
+</script>
 </body>
 </html>

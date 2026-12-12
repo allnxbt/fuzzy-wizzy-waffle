@@ -3,3 +3,9 @@ build/*
 !build/lines.json
 !build/voice.wav
 !build/mix.wav
+
+ep/*/still_*.jpg
+ep/*/s?.jpg
+ep/*/v.mp3
+ep/*/video.mp4
+ep/*/vsheet.jpg

@@ -17,14 +17,16 @@ const server = http.createServer(async (req, res) => {
     res.end(await readFile(p));
   } catch { res.writeHead(404); res.end(); }
 }).listen(0);
-const url = `http://localhost:${server.address().port}/index.html?render`;
+const epArg = process.argv.indexOf('--ep'), EP = epArg > 0 ? process.argv[epArg + 1] : null;
+const OUT = EP ? `${ROOT}/ep/${EP}` : `${ROOT}/build`;
+const url = `http://localhost:${server.address().port}/index.html?render${EP ? '&ep=' + EP : ''}`;
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 page.on('console', m => console.log('[page]', m.text()));
 page.on('pageerror', e => console.error('[page error]', e.message));
 await page.goto(url);
-await page.waitForFunction(() => window.ready === true, null, { timeout: 30000 });
+await page.waitForFunction(() => window.ready === true, null, { timeout: 60000 });
 await page.evaluate(async () => { await document.fonts.load('600 80px Poppins'); await document.fonts.load('700 78px Poppins'); await document.fonts.ready; });
 const duration = await page.evaluate(() => window.DURATION);
 
@@ -32,10 +34,10 @@ const grab = async t => Buffer.from((await page.evaluate(t => window.frameAt(t),
 
 const si = process.argv.indexOf('--stills');
 if (si > 0) {
-  for (const t of process.argv[si + 1].split(',').map(Number)) writeFileSync(`${ROOT}/build/still_${t}.jpg`, await grab(t));
+  for (const t of process.argv[si + 1].split(',').map(Number)) writeFileSync(`${OUT}/still_${t}.jpg`, await grab(t));
 } else {
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
-    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', `${ROOT}/build/video.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] });
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-preset', 'medium', `${OUT}/video.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] });
   const n = Math.ceil(duration * FPS);
   for (let i = 0; i < n; i++) {
     const buf = await grab(i / FPS);
