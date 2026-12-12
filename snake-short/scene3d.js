@@ -179,7 +179,7 @@ for (const sx of [-1, 1]) {
 const TK = { w: 92, h: 50, d: 44, y: CAB.h };
 const TOP = TK.y + TK.h;
 const glassMat = new THREE.MeshPhysicalMaterial({
-  color: '#dff4f6', roughness: .04, metalness: 0, transparent: true, opacity: .16,
+  color: '#dff4f6', roughness: .04, metalness: 0, transparent: true, opacity: .07,
   envMapIntensity: 2.2, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false
 });
 const panes = [
@@ -236,13 +236,21 @@ for (const side of [-1, 1]) {
   pivot.userData = { side, mat: m }; clips.push(pivot);
 }
 lid.position.set(0, TOP, 0);
+const labelTex = canvasTex(1024, 256, (g, w, h) => {
+  g.font = '900 150px "Inter Display", "Inter", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 26; g.strokeStyle = '#5a1030'; g.strokeText('locking lid', w / 2, h / 2 + 6);
+  g.fillStyle = '#ff5fa8'; g.fillText('locking lid', w / 2, h / 2);
+});
+const label = new THREE.Mesh(new THREE.PlaneGeometry(52, 13), new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false }));
+label.rotation.set(-Math.PI / 2, 0, .12); label.position.set(-8, 3, 4); label.renderOrder = 20; lid.add(label);
 
 // air dashes rising through the mesh
-const airMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false });
+const airMat = new THREE.MeshBasicMaterial({ color: '#4c8fe0', transparent: true, opacity: 0, depthWrite: false });
 const airs = [];
-for (let i = 0; i < 16; i++) {
-  const a = new THREE.Mesh(new THREE.CapsuleGeometry(.35, 5, 4, 8), airMat.clone());
-  a.userData = { x: -38 + (i * 17) % 76, z: -15 + (i * 11) % 30, phase: (i * .37) % 1 };
+for (let i = 0; i < 9; i++) {
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 5, 10), airMat.clone());
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3, 12), a.material); tip.position.y = 4; a.add(tip);
+  a.userData = { x: -36 + (i * 23) % 72, z: -12 + (i * 11) % 24, phase: (i * .37) % 1 };
   a.renderOrder = 12; scene.add(a); airs.push(a);
 }
 
@@ -276,7 +284,7 @@ const body = new THREE.Mesh(new THREE.BufferGeometry(), snakeMat);
 body.castShadow = true; scene.add(body);
 const head = new THREE.Group(); scene.add(head);
 const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), snakeMat);
-skull.scale.set(3.6, 1.7, 2.3); skull.position.x = 1.8; skull.castShadow = true; head.add(skull);
+skull.scale.set(4.2, 1.35, 2.3); skull.position.x = 2.2; skull.castShadow = true; head.add(skull);
 const eyeMat = new THREE.MeshPhysicalMaterial({ color: '#0b0b0d', roughness: .05, clearcoat: 1 });
 for (const s of [-1, 1]) {
   const e = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), eyeMat);
@@ -369,19 +377,16 @@ function drawOverlay(t) {
     ctx.fillStyle = '#ffffff'; ctx.fillText(text, W / 2, 1385);
     ctx.shadowColor = 'transparent'; ctx.textAlign = 'left';
   }
-  const lb = lin(L(7).s - .05, L(7).s + .3, t);
-  if (lb > 0) {
-    const p = V(0, TOP + 12, TK.d / 2).project(camera);
-    const sx = (p.x + 1) / 2 * W, sy = (1 - p.y) / 2 * H;
-    ctx.save(); ctx.translate(sx, sy - 70); ctx.scale(outBack(lb), outBack(lb));
-    ctx.font = '900 56px "Inter Display", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText('LOCKING LID').width + 64;
-    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowOffsetY = 8; ctx.shadowBlur = 14;
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.roundRect(-tw / 2 - 6, -46, tw + 12, 92, 28); ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = '#f06ea3'; ctx.beginPath(); ctx.roundRect(-tw / 2, -40, tw, 80, 24); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText('LOCKING LID', 0, 2);
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.moveTo(-18, 44); ctx.lineTo(18, 44); ctx.lineTo(0, 74); ctx.fill();
+  // label pops onto the lid
+  // "Rewind" badge after the escape cut
+  const rw = lin(L(3).s - .15, L(3).s, t) * (1 - lin(L(3).s + 1.4, L(3).s + 1.6, t));
+  if (rw > 0) {
+    ctx.save(); ctx.globalAlpha = rw;
+    ctx.font = '700 60px "Inter", sans-serif'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#f6c63d';
+    for (const dx of [0, 30]) { ctx.beginPath(); ctx.moveTo(70 + dx, 80); ctx.lineTo(100 + dx, 58); ctx.lineTo(100 + dx, 102); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.fillText('Rewind', 145, 82);
     ctx.restore();
   }
 }
@@ -396,19 +401,46 @@ scene.traverse(o => {
   if (m.transparent) return;
   if (!flatCache.has(m)) flatCache.set(m, new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || 0x000000 }));
   const flat = flatCache.get(m);
-  if (m === snakeMat) { flat.emissive = new THREE.Color('#ffffff'); flat.emissiveMap = m.map; flat.emissiveIntensity = .35; }
+  if (m === snakeMat) { flat.emissive = new THREE.Color('#ffffff'); flat.emissiveMap = m.map; flat.emissiveIntensity = .55; }
   if (o.parent && o.parent.userData && o.parent.userData.mat === m) o.parent.userData.mat = flat;
   o.material = flat;
 });
 scene.environment = null;
 const noInk = [];
-scene.traverse(o => { if (o.isMesh && (o.material === glassMat || o.material === streakMat || o.material === meshMat || airs.includes(o))) noInk.push(o); });
+scene.traverse(o => { if (o.isMesh && (o.material === glassMat || o.material === streakMat || o.material === meshMat || o === label || airs.includes(o))) noInk.push(o); });
 const ink = createInk(renderer, W, H, { thickness: 1.6 });
+
+// ---------- shots ----------
+// p = camera position, q = look-at target (cm). Each shot runs t0..t1.
+let SHOTS = [];
+function buildShots() {
+  const s = [
+    // wide front, slow push in
+    { e: L(1).s, p0: [6, 140, 270], p1: [10, 134, 235], q0: [0, 104, 0], q1: [2, 104, 0] },
+    // "but at dusk, it rears up": from front-right, closer, drifting toward the corner
+    { e: L(2).s, p0: [95, 132, 175], p1: [105, 136, 150], q0: [18, 104, 0], q1: [28, 108, -6] },
+    // "slips out over the rim": low on the right side, following it down
+    { e: L(3).s - .15, p0: [150, 120, 95], p1: [165, 104, 80], q0: [44, 112, -10], q1: [52, 92, 0] },
+    // rewind: wide again from slightly left
+    { e: L(4).s, p0: [-40, 138, 250], p1: [-30, 140, 230], q0: [0, 104, 0], q1: [0, 106, 0] },
+    // "clip on a mesh lid": high three-quarter angle, lid drops in
+    { e: L(5).s, p0: [-85, 205, 175], p1: [-75, 198, 160], q0: [0, 112, 0], q1: [0, 114, 0] },
+    // "mesh lets air through": closer on the mesh from above-front
+    { e: L(6).s, p0: [25, 185, 120], p1: [10, 180, 108], q0: [4, 124, 0], q1: [0, 125, 0] },
+    // "clips hold it shut": close on the right clip
+    { e: L(7).s, p0: [120, 165, 125], p1: [110, 160, 112], q0: [42, 122, 12], q1: [42, 121, 12] },
+    // "that's the locking lid": high angle, label on the lid
+    { e: DURATION + 1, p0: [-20, 260, 165], p1: [-14, 245, 140], q0: [0, 116, 4], q1: [0, 118, 4] },
+  ];
+  let t0 = 0;
+  SHOTS = s.map(x => { const r = { ...x, t0, t1: x.e }; t0 = x.e; return r; });
+}
 
 // ---------- timeline ----------
 const L = i => LINES[i] || { s: i * 2.6, e: i * 2.6 + 2.3 };
 const C = (a, b, k) => col(a).lerp(col(b), k);
 export function renderAt(t) {
+  if (!SHOTS.length) buildShots();
   const dusk = ss(L(1).s - .3, L(1).s + 1.6, t) * (1 - ss(L(3).s - .4, L(3).s + .1, t) * .4);
   skyMat.uniforms.top.value.copy(C('#86c3ea', '#3d4596', dusk));
   skyMat.uniforms.bot.value.copy(C('#d8eff8', '#f39a62', dusk));
@@ -465,20 +497,18 @@ export function renderAt(t) {
     a.material.opacity = airOn * Math.sin(k * Math.PI) * .85;
   });
 
-  // camera: gentle drift, push-ins on story beats
-  const zIn = ss(L(1).s, L(2).s, t) * (1 - ss(L(3).s - .2, L(3).s, t));
-  const zLid = ss(L(4).s, L(4).s + .6, t) * (1 - ss(L(6).s - .3, L(6).s + .3, t));
-  const zEnd = ss(L(7).s - .2, L(7).s + .5, t);
-  const push = Math.max(zIn, zLid * .9, zEnd);
-  const drift = Math.sin(t * .35) * 6;
-  const dist = lerp(250, 200, push);
-  const yaw = .12 + drift / 120 + zIn * .35 + zLid * .25;
-  camTarget.set(zIn * 22, TK.y + 30 + zIn * 8, 0);
-  camera.position.set(camTarget.x + Math.sin(yaw) * dist, camTarget.y + lerp(32, 70, zLid), Math.cos(yaw) * dist);
+  // camera: a shot list with hard cuts, each shot a slow move (like the reference edit)
+  const shot = SHOTS.find(sh => t < sh.t1) || SHOTS[SHOTS.length - 1];
+  const k = ss(shot.t0, shot.t1, t) * .85 + lin(shot.t0, shot.t1, t) * .15;
+  camera.position.lerpVectors(V(...shot.p0), V(...shot.p1), k);
+  camTarget.lerpVectors(V(...shot.q0), V(...shot.q1), k);
+  camera.fov = lerp(shot.f0 || 42, shot.f1 || shot.f0 || 42, k); camera.updateProjectionMatrix();
   const shake = Math.max(0, 1 - Math.abs(t - (dropT + .65)) * 7);
-  camera.position.y += Math.sin(t * 80) * 1.4 * shake;
+  camera.position.y += Math.sin(t * 80) * 1.2 * shake;
   camera.lookAt(camTarget);
 
+  const lb = lin(L(7).s + .05, L(7).s + .4, t);
+  label.visible = lb > 0; label.scale.setScalar(Math.max(.001, outBack(lb)));
   ink(scene, camera, noInk);
   drawOverlay(t);
   const fade = Math.min(lin(0, .35, t), 1 - lin(DURATION - .5, DURATION, t));

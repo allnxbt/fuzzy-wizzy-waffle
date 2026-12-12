@@ -20,8 +20,13 @@ export function createInk(renderer, W, H, { thickness = 2.2, color = '#1b1b1f', 
       uniform sampler2D tColor, tNormal, tDepth; uniform vec2 texel; uniform float thick, near, far, depthK, normalK; uniform vec3 ink;
       varying vec2 vUv;
       float lin(float d){ float z = d*2.-1.; return (2.*near*far)/(far+near-z*(far-near)); }
-      float D(vec2 o){ return lin(texture2D(tDepth, vUv+o*texel*thick).r); }
-      vec3 N(vec2 o){ return texture2D(tNormal, vUv+o*texel*thick).rgb*2.-1.; }
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+1.),f.x), f.y); }
+      float th(){ return thick * (.65 + .8*noise(vUv*vec2(38.,68.))); }   // pen pressure varies along strokes
+      vec2 wob(){ return (vec2(noise(vUv*90.), noise(vUv*90.+7.))-.5)*texel*1.6; }
+      float D(vec2 o){ return lin(texture2D(tDepth, vUv+wob()+o*texel*th()).r); }
+      vec3 N(vec2 o){ return texture2D(tNormal, vUv+wob()+o*texel*th()).rgb*2.-1.; }
       void main(){
         float d = D(vec2(0));
         float dd = abs(D(vec2(1,0))-d)+abs(D(vec2(-1,0))-d)+abs(D(vec2(0,1))-d)+abs(D(vec2(0,-1))-d);
