@@ -11,11 +11,11 @@
   #hint { position: fixed; right: 12px; top: 12px; color: #ccc; font: 14px sans-serif; }
   body.render #hint { display: none; }
 </style>
-<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
 </head>
 <body>
 <div id="stage"></div>
 <div id="hint">click to play with sound</div>
-<script type="module" src="./scene.js"></script>
+<script type="module" src="./scene3d.js"></script>
 </body>
 </html>
