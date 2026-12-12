@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createInk } from './ink.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const W = 1080, H = 1920;
 const LINES = await fetch('./build/lines.json').then(r => r.json()).catch(() => []);
@@ -33,7 +34,7 @@ renderer.setSize(W, H);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 const overlay = document.createElement('canvas');
@@ -125,16 +126,19 @@ box(2.5, WIN.h, 3, frameMat, WIN.x, WIN.y, -68.5); box(WIN.w, 2.5, 3, frameMat, 
 box(WIN.w + 18, 3, 14, frameMat, WIN.x, WIN.y - WIN.h / 2 - 5, -63, 1);          // sill
 // succulent on the sill
 const potY = WIN.y - WIN.h / 2 - 3.5;
-const pot = new THREE.Mesh(new THREE.CylinderGeometry(5, 4, 8, 24), std('#d9784c', .6));
-pot.position.set(WIN.x + 18, potY + 4, -62); pot.castShadow = true; scene.add(pot);
-for (let i = 0; i < 9; i++) {
-  const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), std('#5f9b57', .5));
-  const a = i / 9 * Math.PI * 2;
-  leaf.scale.set(1.6, 5.5, 1.6);
-  leaf.position.set(WIN.x + 18 + Math.cos(a) * 2.2, potY + 12, -62 + Math.sin(a) * 2.2);
-  leaf.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5);
-  leaf.castShadow = true; scene.add(leaf);
+const gltf = new GLTFLoader();
+async function model(path, height, x, y, z, rotY = 0) {
+  const g = (await gltf.loadAsync(path)).scene;
+  const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(V(0, 0, 0));
+  const k = height / size.y; g.scale.setScalar(k);
+  g.position.set(x - (bb.min.x + size.x / 2) * k, y - bb.min.y * k, z - (bb.min.z + size.z / 2) * k);
+  g.rotation.y = rotY;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g); return g;
 }
+// Poly Haven CC0 models: succulent on the sill, a tall plant on the floor beside the cabinet
+await model('./assets/models/potted_plant_02/potted_plant_02.gltf', 17, WIN.x + 20, potY, -62, .6);
+await model('./assets/models/potted_plant_04/potted_plant_04.gltf', 95, 100, 0, -40, 1.2);
 
 // framed picture on the wall
 box(40, 50, 3, darkWood, -6, 182, -68, .8);
@@ -355,10 +359,10 @@ function placeSnake(tr, h, t, { rear = 0 } = {}) {
 }
 
 // ---------- lights ----------
-const hemi = new THREE.HemisphereLight('#ffffff', '#e8e8e8', 2.6); scene.add(hemi);
+const hemi = new THREE.HemisphereLight('#ffffff', '#dfe6ea', 1.7); scene.add(hemi);
 const sunL = new THREE.DirectionalLight('#fff1dc', 2.4);
 sunL.position.set(90, 260, 160); sunL.target.position.set(0, 90, 0); scene.add(sunL.target);
-sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048); sunL.shadow.radius = 6; sunL.shadow.bias = -0.0005;
+sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048); sunL.shadow.radius = 8; sunL.shadow.blurSamples = 16; sunL.shadow.bias = -0.0006; sunL.shadow.normalBias = .4;
 Object.assign(sunL.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 600 });
 scene.add(sunL);
 const winL = new THREE.PointLight('#cfe6ff', 0, 300, 1.2); winL.position.set(WIN.x, WIN.y, -40); scene.add(winL);
@@ -402,16 +406,37 @@ function drawOverlay(t) {
   }
 }
 
+// warm light patch thrown by the window onto the floor (soft-edged, additive)
+const patchTex = canvasTex(256, 256, (g, w, h) => {
+  const grd = g.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+  g.fillRect(w / 2 - 4, 0, 8, h); g.fillRect(0, h * .42, w, 8);        // window mullion shadows
+});
+const winPatch = new THREE.Mesh(new THREE.PlaneGeometry(130, 150), new THREE.MeshBasicMaterial({ map: patchTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .22 }));
+winPatch.rotation.set(-Math.PI / 2, 0, .5); winPatch.position.set(30, .3, 80); winPatch.renderOrder = 2; scene.add(winPatch);
+// a soft rug under the cabinet, a wall socket with a cable
+const rug = new THREE.Mesh(new RoundedBoxGeometry(170, .6, 90, 2, .3), std('#b9c7d2', .9)); rug.position.set(0, .3, 20); rug.receiveShadow = true; scene.add(rug);
+box(7, 10, 1, std('#f4f1ea', .6), 46, 32, -69.4, .4); box(1.4, 3, .6, std('#555', .6), 44.8, 33, -68.8); box(1.4, 3, .6, std('#555', .6), 47.2, 33, -68.8);
+
 // ---------- flat 'cel' look ----------
 // swap lit PBR materials for Lambert (soft, nearly flat shading); the ink pass adds the outlines
 const flatCache = new Map();
-const snakeFlat = new THREE.MeshBasicMaterial({ map: snakeTex, color: '#f2f2f2' });
+const ramp = new THREE.DataTexture(new Uint8Array([150, 150, 150, 255, 205, 205, 205, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+const snakeFlat = new THREE.MeshToonMaterial({ map: snakeTex, gradientMap: ramp, emissive: '#ffffff', emissiveMap: snakeTex, emissiveIntensity: .35 });
 const glassish = new Set([glassMat, streakMat, meshMat, airMat]);
 scene.traverse(o => {
   if (!o.isMesh || !o.material || glassish.has(o.material) || o.material.isShaderMaterial || o.material.isMeshBasicMaterial) return;
   const m = o.material;
-  if (m.transparent) return;
-  if (!flatCache.has(m)) flatCache.set(m, new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || 0x000000 }));
+  if (m.transparent && !m.alphaTest && !m.alphaMap && !(m.map && m.map.format === THREE.RGBAFormat)) return;
+  if (!flatCache.has(m)) {
+    const toon = new THREE.MeshToonMaterial({ color: m.color, map: m.map || null, gradientMap: ramp, emissive: m.emissive || 0x000000,
+      alphaTest: m.alphaTest || (m.transparent ? .5 : 0), side: m.side });
+    if (m.map) { toon.color.multiplyScalar(1.15); }                 // photo textures read darker in toon light
+    flatCache.set(m, toon);
+  }
   const flat = flatCache.get(m);
   if (m === snakeMat) { o.material = snakeFlat; return; }
   if (o.parent && o.parent.userData && o.parent.userData.mat === m) o.parent.userData.mat = flat;
@@ -419,7 +444,7 @@ scene.traverse(o => {
 });
 scene.environment = null;
 const noInk = [];
-scene.traverse(o => { if (o.isMesh && (o.material === glassMat || o.material === streakMat || o.material === meshMat || o === label || airs.includes(o))) noInk.push(o); });
+scene.traverse(o => { if (o.isMesh && (o.material === glassMat || o.material === streakMat || o.material === meshMat || o === label || o === winPatch || airs.includes(o))) noInk.push(o); });
 const ink = createInk(renderer, W, H, { thickness: 1.6 });
 
 // ---------- shots ----------
@@ -458,8 +483,10 @@ export function renderAt(t) {
   skyMat.uniforms.bot.value.copy(C('#d8eff8', '#f39a62', dusk));
   skyMat.uniforms.hill.value.copy(C('#7fb562', '#45604f', dusk));
   skyMat.uniforms.hill2.value.copy(C('#5f9a4c', '#384f42', dusk));
-  sunL.color.copy(C('#ffffff', '#ffb27a', dusk)); sunL.intensity = lerp(.5, .3, dusk);
-  sunL.position.set(lerp(90, 160, dusk), lerp(260, 120, dusk), 160);
+  sunL.color.copy(C('#fff4e2', '#ff9f68', dusk)); sunL.intensity = lerp(1.25, .9, dusk);
+  sunL.position.set(lerp(140, 230, dusk), lerp(260, 150, dusk), lerp(120, 60, dusk));
+  winPatch.material.color.copy(C('#fff3d6', '#ff9a5c', dusk)); winPatch.material.opacity = lerp(.22, .3, dusk);
+  winPatch.position.x = lerp(30, -10, dusk);
   hemi.color.copy(C('#ffffff', '#9aa8e0', dusk)); hemi.intensity = lerp(2.6, 1.9, dusk);
   lampL.intensity = 0;
   scene.environmentIntensity = lerp(.45, .2, dusk);
