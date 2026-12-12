@@ -46,6 +46,6 @@ if (si > 0) {
   }
   ff.stdin.end();
   await new Promise(r => ff.on('close', r));
-  console.log('wrote build/video.mp4', duration.toFixed(2) + 's');
+  console.log('wrote ' + OUT + '/video.mp4', duration.toFixed(2) + 's');
 }
 await browser.close(); server.close();
