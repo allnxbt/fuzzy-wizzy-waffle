@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const FPS = 30, ROOT = path.dirname(new URL(import.meta.url).pathname);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wav': 'audio/wav' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wav': 'audio/wav', '.woff2': 'font/woff2' };
 const server = http.createServer(async (req, res) => {
   try {
     const p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
@@ -25,7 +25,7 @@ page.on('console', m => console.log('[page]', m.text()));
 page.on('pageerror', e => console.error('[page error]', e.message));
 await page.goto(url);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 30000 });
-await page.evaluate(() => document.fonts.ready);
+await page.evaluate(async () => { await document.fonts.load('600 80px Poppins'); await document.fonts.load('700 78px Poppins'); await document.fonts.ready; });
 const duration = await page.evaluate(() => window.DURATION);
 
 const grab = async t => Buffer.from((await page.evaluate(t => window.frameAt(t), t)).split(',')[1], 'base64');

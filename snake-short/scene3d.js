@@ -223,6 +223,8 @@ gridTex.colorSpace = THREE.NoColorSpace;
 const meshMat = new THREE.MeshStandardMaterial({ color: '#9aa1ad', metalness: .7, roughness: .35, alphaMap: gridTex, transparent: true, side: THREE.DoubleSide, depthWrite: false });
 const meshPanel = new THREE.Mesh(new THREE.PlaneGeometry(TK.w - 2, TK.d - 2), meshMat);
 meshPanel.rotation.x = -Math.PI / 2; meshPanel.position.y = 1.2; meshPanel.castShadow = true; lid.add(meshPanel);
+const lidDivider = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, TK.d + 2), new THREE.MeshStandardMaterial({ color: '#2b2c31' }));
+lidDivider.position.y = 1.2; lid.add(lidDivider);
 const lidFrame = std('#2b2c31', .4, { metalness: .5 });
 box(TK.w + 3, 2.5, 3, lidFrame, 0, 1.2, TK.d / 2, .5, lid); box(TK.w + 3, 2.5, 3, lidFrame, 0, 1.2, -TK.d / 2, .5, lid);
 box(3, 2.5, TK.d + 3, lidFrame, -TK.w / 2, 1.2, 0, .5, lid); box(3, 2.5, TK.d + 3, lidFrame, TK.w / 2, 1.2, 0, .5, lid);
@@ -271,7 +273,7 @@ const inside = track([...FLOOR_PATH,
   [bx, SY + 4, bz], [bx, TK.y + 30, bz], [bx, TOP - 4, bz], [bx - 6, TOP - 3.2, bz + 4], [bx - 16, TOP - 4, bz + 8]]);
 
 const snakeTex = canvasTex(256, 128, (g, w, h) => {
-  g.fillStyle = '#e9782c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#e8661a'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#f3c48a'; g.fillRect(0, h * .8, w, h * .2);            // belly
   for (let x = 0; x < w; x += 32) {
     g.fillStyle = '#5b2310'; g.fillRect(x, h * .08, 12, h * .62);          // dark bands
@@ -372,21 +374,30 @@ function drawOverlay(t) {
     const chunks = []; for (let i = 0; i < words.length; i += 2) chunks.push(words.slice(i, i + 2).join(' '));
     const ci = Math.min(chunks.length - 1, Math.floor((t - line.s) / (line.e - line.s) * chunks.length));
     const text = chunks[Math.max(0, ci)];
-    ctx.font = '600 84px "Inter", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '600 80px "Poppins", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
     ctx.fillStyle = '#ffffff'; ctx.fillText(text, W / 2, 1385);
     ctx.shadowColor = 'transparent'; ctx.textAlign = 'left';
   }
   // label pops onto the lid
+  // VHS-style streaks while rewinding
+  const vhs = lin(L(3).s - .15, L(3).s - .05, t) * (1 - lin(L(3).s + .6, L(3).s + .75, t));
+  if (vhs > 0) {
+    for (let i = 0; i < 9; i++) {
+      const y = ((i * 211 + Math.floor(t * 24) * 97) % 1900);
+      ctx.fillStyle = `rgba(255,255,255,${.35 * vhs})`; ctx.fillRect(0, y, W, 6 + (i % 3) * 8);
+      ctx.fillStyle = `rgba(255,80,120,${.12 * vhs})`; ctx.fillRect(0, y + 14, W, 4);
+    }
+  }
   // "Rewind" badge after the escape cut
   const rw = lin(L(3).s - .15, L(3).s, t) * (1 - lin(L(3).s + 1.4, L(3).s + 1.6, t));
   if (rw > 0) {
     ctx.save(); ctx.globalAlpha = rw;
-    ctx.font = '700 60px "Inter", sans-serif'; ctx.textBaseline = 'middle';
+    ctx.font = '700 78px "Poppins", sans-serif'; ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
     ctx.fillStyle = '#f6c63d';
-    for (const dx of [0, 30]) { ctx.beginPath(); ctx.moveTo(70 + dx, 80); ctx.lineTo(100 + dx, 58); ctx.lineTo(100 + dx, 102); ctx.fill(); }
-    ctx.fillStyle = '#fff'; ctx.fillText('Rewind', 145, 82);
+    for (const dx of [0, 40]) { ctx.beginPath(); ctx.moveTo(50 + dx, 92); ctx.lineTo(92 + dx, 62); ctx.lineTo(92 + dx, 122); ctx.closePath(); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.fillText('Rewind', 150, 96);
     ctx.restore();
   }
 }
@@ -394,6 +405,7 @@ function drawOverlay(t) {
 // ---------- flat 'cel' look ----------
 // swap lit PBR materials for Lambert (soft, nearly flat shading); the ink pass adds the outlines
 const flatCache = new Map();
+const snakeFlat = new THREE.MeshBasicMaterial({ map: snakeTex, color: '#f2f2f2' });
 const glassish = new Set([glassMat, streakMat, meshMat, airMat]);
 scene.traverse(o => {
   if (!o.isMesh || !o.material || glassish.has(o.material) || o.material.isShaderMaterial || o.material.isMeshBasicMaterial) return;
@@ -401,7 +413,7 @@ scene.traverse(o => {
   if (m.transparent) return;
   if (!flatCache.has(m)) flatCache.set(m, new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, emissive: m.emissive || 0x000000 }));
   const flat = flatCache.get(m);
-  if (m === snakeMat) { flat.emissive = new THREE.Color('#ffffff'); flat.emissiveMap = m.map; flat.emissiveIntensity = .55; }
+  if (m === snakeMat) { o.material = snakeFlat; return; }
   if (o.parent && o.parent.userData && o.parent.userData.mat === m) o.parent.userData.mat = flat;
   o.material = flat;
 });
@@ -420,7 +432,7 @@ function buildShots() {
     // "but at dusk, it rears up": from front-right, closer, drifting toward the corner
     { e: L(2).s, p0: [95, 132, 175], p1: [105, 136, 150], q0: [18, 104, 0], q1: [28, 108, -6] },
     // "slips out over the rim": low on the right side, following it down
-    { e: L(3).s - .15, p0: [150, 120, 95], p1: [165, 104, 80], q0: [44, 112, -10], q1: [52, 92, 0] },
+    { e: L(3).s - .2, p0: [175, 150, 165], p1: [185, 118, 160], q0: [42, 112, -6], q1: [55, 96, 6], follow: .2 },
     // rewind: wide again from slightly left
     { e: L(4).s, p0: [-40, 138, 250], p1: [-30, 140, 230], q0: [0, 104, 0], q1: [0, 106, 0] },
     // "clip on a mesh lid": high three-quarter angle, lid drops in
@@ -456,13 +468,16 @@ export function renderAt(t) {
   scene.background.copy(C('#cfe5d8', '#a9b8cf', dusk));
 
   // snake
-  const cut = L(3).s - .15;
+  const cut = L(3).s - .15, rewEnd = cut + .9;
+  const escapeH = (p, tt) => 175 + Math.sin(tt * 1.1) * 1.5 + p * (escape.len - 175 - 45);
+  const escP = tt => ss(L(2).s - .1, cut - .05, tt);
   if (t < cut) {
-    const restH = 175;
-    let h = restH + Math.sin(t * 1.1) * 1.5;
     const rear = ss(L(1).s + .2, L(1).s + 1.2, t) * (1 - ss(L(2).s - .1, L(2).s + .4, t));
-    h += ss(L(2).s - .1, L(2).e + .3, t) * (escape.len - restH + SNAKE_L + 20);
-    placeSnake(escape, h, t, { rear });
+    placeSnake(escape, escapeH(escP(t), t), t, { rear });
+  } else if (t < rewEnd) {
+    // rewind: the escape runs backwards at speed
+    const p = escP(cut) * (1 - ss(cut, rewEnd, t));
+    placeSnake(escape, escapeH(p, t), t * -3);
   } else {
     const restH = 175, top = inside.len - 2;
     const climb = ss(L(6).s - .2, L(6).s + 1.0, t);
@@ -493,7 +508,7 @@ export function renderAt(t) {
   const airOn = ss(L(5).s - .1, L(5).s + .3, t) * (1 - ss(L(6).s + .2, L(6).s + .6, t));
   airs.forEach(a => {
     const k = (t * .55 + a.userData.phase) % 1;
-    a.position.set(a.userData.x + Math.sin(k * 9 + a.userData.phase * 6) * 2, lerp(TOP - 25, TOP + 35, k), a.userData.z);
+    a.position.set(a.userData.x + Math.sin(k * 9 + a.userData.phase * 6) * 2, lerp(TOP - 22, TOP + 26, k), a.userData.z);
     a.material.opacity = airOn * Math.sin(k * Math.PI) * .85;
   });
 
@@ -502,6 +517,7 @@ export function renderAt(t) {
   const k = ss(shot.t0, shot.t1, t) * .85 + lin(shot.t0, shot.t1, t) * .15;
   camera.position.lerpVectors(V(...shot.p0), V(...shot.p1), k);
   camTarget.lerpVectors(V(...shot.q0), V(...shot.q1), k);
+  if (shot.follow) camTarget.lerp(head.position, shot.follow);
   camera.fov = lerp(shot.f0 || 42, shot.f1 || shot.f0 || 42, k); camera.updateProjectionMatrix();
   const shake = Math.max(0, 1 - Math.abs(t - (dropT + .65)) * 7);
   camera.position.y += Math.sin(t * 80) * 1.2 * shake;

@@ -28,20 +28,43 @@ def put(track, sig, t, gain=1.0):
 
 music = np.zeros(N)
 note = lambda m: 440 * 2 ** ((m - 69) / 12)
-bpm = 96; beat = 60 / bpm
-prog = [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]]   # C Am F G
+bpm = 104; beat = 60 / bpm
+
+def marimba(f, d=0.9):
+    n = int(d * SR); tt = np.arange(n) / SR
+    x = (np.sin(2*np.pi*f*tt) * np.exp(-tt*5) + .35*np.sin(2*np.pi*f*4*tt) * np.exp(-tt*18)
+         + .12*np.sin(2*np.pi*f*9.9*tt) * np.exp(-tt*40))
+    return x * np.minimum(tt / .002, 1)
+def pizz(f, d=0.6):
+    n = int(d * SR); tt = np.arange(n) / SR
+    x = sum(np.sin(2*np.pi*f*k*tt) / k**1.3 for k in range(1, 7))
+    return x * np.exp(-tt*7) * np.minimum(tt / .004, 1) * .5
+def shaker(d=0.08):
+    n = int(d * SR); x = rng.normal(0, 1, n); x = x - np.convolve(x, np.ones(4)/4, "same")
+    return x * np.exp(-np.arange(n)/SR*55)
+def kick(d=0.25):
+    n = int(d * SR); tt = np.arange(n)/SR; f = 55 + 70*np.exp(-tt*30)
+    return np.sin(2*np.pi*np.cumsum(f)/SR) * np.exp(-tt*14)
+
+prog = [(60, [60, 64, 67]), (57, [57, 60, 64]), (53, [53, 57, 60]), (55, [55, 59, 62])]   # C Am F G
+melody = [72, None, 76, 74, 72, None, 69, None, 72, 74, 76, None, 79, 76, 74, None]
 cache = {}
-t = 0.0; k = 0
+def cached(fn, f):
+    key = (fn.__name__, round(f, 2))
+    if key not in cache: cache[key] = fn(f)
+    return cache[key]
+step = beat / 2; k = 0; t = 0.0
 while t < DUR:
-    chord = prog[(k // 8) % 4]
-    m = chord[[0, 2, 1, 3, 2, 1, 3, 2][k % 8]] + (12 if k % 16 >= 8 and k % 2 else 0)
-    if m not in cache: cache[m] = pluck(note(m), 1.4)
-    put(music, cache[m], t, 0.22 if k % 2 == 0 else 0.15)
-    if k % 8 == 0:                                  # soft bass
-        b = chord[0] - 24
-        tt = np.arange(int(beat * 4 * SR)) / SR
-        put(music, np.sin(2 * np.pi * note(b) * tt) * env(len(tt), 0.02, 1.2), t, 0.25)
-    t += beat / 2; k += 1
+    bar = int(t / (beat * 4)); root, chord = prog[bar % 4]
+    if k % 8 in (0, 3, 6): put(music, cached(pizz, note(root - 24)), t, .55)                # bass
+    if k % 2 == 1: put(music, cached(pizz, note(chord[(k // 2) % 3] - 12)), t, .18)         # offbeat chord pizz
+    m = melody[k % 16]
+    if m is not None and (bar % 4) != 3:
+        m = m + (root - 60 if root in (57, 53) else 0) * 0                                    # keep melody diatonic
+        put(music, cached(marimba, note(m)), t, .22)
+    put(music, shaker(), t, .05 if k % 2 else .025)
+    if k % 8 in (0, 4): put(music, kick(), t, .25)
+    t += step; k += 1
 # fade music in/out
 fade = np.ones(N); fi = int(0.6 * SR); fo = int(1.2 * SR)
 fade[:fi] = np.linspace(0, 1, fi); fade[-fo:] = np.linspace(1, 0, fo)
@@ -72,6 +95,11 @@ def slither(d):
 
 put(sfx, slither(2.4), L(2)["s"] - .1, 0.10)                 # escape
 put(sfx, whoosh(0.5), L(3)["s"] - .35, 0.25)                 # cut
+def rewind(d=0.9):                                             # tape rewind whir, pitch falling
+    n = int(d * SR); tt = np.arange(n) / SR
+    f = 900 * np.exp(-tt * 1.5) + 200
+    return (np.sign(np.sin(2*np.pi*np.cumsum(f)/SR)) * .25 + rng.normal(0, .3, n)) * np.sin(np.linspace(0, np.pi, n)) ** .5
+put(sfx, rewind(), L(3)["s"] - .15, 0.22)
 drop = L(4)["s"] + .55
 put(sfx, whoosh(0.55), drop, 0.3)
 put(sfx, thud(110, .4), drop + .6, 0.9)                       # lid lands

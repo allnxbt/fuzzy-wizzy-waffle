@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
+[ -e node_modules/playwright ] || ln -s "$(npm root -g)/playwright" node_modules/playwright
 [ -f build/voice.wav ] || python3 tts.py      # needs Gemini TTS access; cached after first run
 python3 audio.py
 node render.mjs
