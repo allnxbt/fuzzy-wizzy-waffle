@@ -237,8 +237,8 @@ const clips = [];
 for (const side of [-1, 1]) {
   const pivot = new THREE.Group(); pivot.position.set(side * (TK.w / 2 + 1.5), 2.6, TK.d / 2 - 6); lid.add(pivot);
   const m = clipMat();
-  const top = box(7, 1.6, 6, m, side * -1.5, 0, 0, .6, pivot);
-  const leg = box(1.6, 8, 6, m, side * 1.6, -4, 0, .6, pivot);
+  const top = box(5, 1.2, 4, m, side * -1.2, 0, 0, .45, pivot);
+  const leg = box(1.2, 6, 4, m, side * 1.2, -3, 0, .45, pivot);
   pivot.userData = { side, mat: m }; clips.push(pivot);
 }
 lid.position.set(0, TOP, 0);
@@ -272,7 +272,7 @@ const bx = TK.w / 2 - 4, bz = -TK.d / 2 + 5;
 const FLOOR_PATH = [[-38, SY, 14], [-36, SY, -6], [-26, SY, -14], [-16, SY, 0], [-8, SY, 13], [4, SY, 8], [10, SY, -8], [20, SY, -14], [30, SY, 0], [34, SY, 12], [40, SY, 0], [42, SY, -10]];
 const escape = track([...FLOOR_PATH,
   [bx, SY + 4, bz], [bx, TK.y + 30, bz], [bx, TOP - 3, bz], [TK.w / 2 + 1, TOP + 3.5, bz], [TK.w / 2 + 4.5, TOP - 6, bz],
-  [TK.w / 2 + 5, TK.y + 14, bz + 4], [TK.w / 2 + 8, TK.y + 2.6, bz + 14], [CAB.w / 2 + 6, TK.y + 1, 14], [CAB.w / 2 + 40, 2.6, 30], [150, 2.6, 60]]);
+  [TK.w / 2 + 5, TK.y + 14, bz + 4], [TK.w / 2 + 8, TK.y + 2.6, bz + 14], [CAB.w / 2 - 1, TK.y + 2.4, 12], [CAB.w / 2 + 4.2, TK.y - 5, 14], [CAB.w / 2 + 4.2, 40, 17], [CAB.w / 2 + 4.2, 8, 20], [CAB.w / 2 + 12, 2.6, 26], [CAB.w / 2 + 55, 2.6, 45], [160, 2.6, 60]]);
 const inside = track([...FLOOR_PATH,
   [bx, SY + 4, bz], [bx, TK.y + 30, bz], [bx, TOP - 4, bz], [bx - 6, TOP - 3.2, bz + 4], [bx - 16, TOP - 4, bz + 8]]);
 
@@ -445,7 +445,8 @@ scene.traverse(o => {
 scene.environment = null;
 const noInk = [];
 scene.traverse(o => { if (o.isMesh && (o.material === glassMat || o.material === streakMat || o.material === meshMat || o === label || o === winPatch || airs.includes(o))) noInk.push(o); });
-const ink = createInk(renderer, W, H, { thickness: 1.6 });
+const PS2 = !new URLSearchParams(location.search).has('clean');   // ?clean disables the PS2 look
+const ink = createInk(renderer, W, H, { thickness: 1.6, ps2: PS2 ? 1 : 0 });
 
 // ---------- shots ----------
 // p = camera position, q = look-at target (cm). Each shot runs t0..t1.
@@ -552,7 +553,7 @@ export function renderAt(t) {
 
   const lb = lin(L(7).s + .05, L(7).s + .4, t);
   label.visible = lb > 0; label.scale.setScalar(Math.max(.001, outBack(lb)));
-  ink(scene, camera, noInk);
+  ink(scene, camera, noInk, Math.round(t * 30));
   drawOverlay(t);
   const fade = Math.min(lin(0, .35, t), 1 - lin(DURATION - .5, DURATION, t));
   if (fade < 1) { ctx.fillStyle = `rgba(0,0,0,${1 - fade})`; ctx.fillRect(0, 0, W, H); }
