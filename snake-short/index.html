@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Snake tank — scene 1</title>
+<style>
+  html, body { margin: 0; background: #111; }
+  #stage { position: relative; width: 1080px; height: 1920px; transform-origin: 0 0; }
+  #stage canvas { position: absolute; left: 0; top: 0; }
+  body:not(.render) #stage { transform: scale(var(--s, .45)); }
+  #hint { position: fixed; right: 12px; top: 12px; color: #ccc; font: 14px sans-serif; }
+  body.render #hint { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint">click to play with sound</div>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>

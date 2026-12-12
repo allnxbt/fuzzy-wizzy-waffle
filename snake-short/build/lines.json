@@ -1,0 +1,42 @@
+[
+ {
+  "text": "Your corn snake already has a home in a glass tank.",
+  "s": 0.0,
+  "e": 3.5
+ },
+ {
+  "text": "But at dusk, it rears up...",
+  "s": 3.75,
+  "e": 6.21
+ },
+ {
+  "text": "and slips right out over the rim.",
+  "s": 6.46,
+  "e": 9.1
+ },
+ {
+  "text": "Corn snakes roam at dusk,",
+  "s": 9.35,
+  "e": 11.51
+ },
+ {
+  "text": "so you clip on a mesh lid.",
+  "s": 11.76,
+  "e": 14.05
+ },
+ {
+  "text": "The mesh lets air through,",
+  "s": 14.3,
+  "e": 16.28
+ },
+ {
+  "text": "and the clips hold it shut.",
+  "s": 16.53,
+  "e": 19.07
+ },
+ {
+  "text": "That's the locking lid.",
+  "s": 19.32,
+  "e": 20.922
+ }
+]
