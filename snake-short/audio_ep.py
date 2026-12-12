@@ -64,15 +64,41 @@ for s in segs:
         put(sfx, thunk(), s["claimEnd"] + .25, .9)
         put(sfx, ding() if s["id"] == "teeth" else buzzer(), s["claimEnd"] + .3, .45)
 u = lambda i, k: S[i]["s"] + k
-c = lambda i: S[i]["claimEnd"]
-put(sfx, squeak(), u("intro", .7), .5)
-put(sfx, squeak(.25, 3100), c("held") - .5, .6)            # flinch
-put(sfx, rattle(S["wheel"]["e"] - S["wheel"]["s"] - .3), u("wheel", .2), .5)
-for k in range(3): put(sfx, sneeze(), c("dust") + .35 + k * .9, .5)
-for k in range(10): put(sfx, squeak(.1, 2400 + 300 * (k % 3)), c("pair") + .2 + k * .17, .35)
-for k in range(5): put(sfx, bonk(), u("ball", 1 + k * 1.95), .4)
-put(sfx, ding(.6) * .4, u("sleep", (S["sleep"]["e"] - S["sleep"]["s"]) * .55), .3)
-for k in range(14): put(sfx, thunk(.08) * .6, c("teeth") + 1.2 + k * .14, .25)
+c = lambda i: S[i].get("claimEnd", S[i]["s"])
+def meow(d=.55, f0=620, f1=900):           # vowel-ish "mee-ow": pitch rises then falls, two formants
+    n = int(d*SR); tt = np.arange(n)/SR; x = np.linspace(0, 1, n)
+    f = f0 + (f1 - f0) * np.sin(x * np.pi) ** .7
+    ph = 2*np.pi*np.cumsum(f)/SR
+    sig = np.sin(ph) + .5*np.sin(2*ph) + .3*np.sin(3*ph) * (1 - x)
+    return sig * np.sin(x * np.pi) ** .6 * .5
+def purr(d):
+    n = int(d*SR); tt = np.arange(n)/SR
+    return noise(n, 30) * (.55 + .45*np.sin(2*np.pi*25*tt)) * np.minimum(1, np.minimum(tt, d - tt) * 6) * .9
+def hiss(d=.8):
+    n = int(d*SR); x = noise(n) - noise(n, 3); return x * np.sin(np.linspace(0, np.pi, n)) ** .4 * .5
+def trill(): return np.concatenate([meow(.12, 700, 820), meow(.12, 760, 900), meow(.18, 820, 1000)])
+pop = lambda: squeak(.08, 1500) * .8
+if EP == "hamster":
+    put(sfx, squeak(), u("intro", .7), .5)
+    put(sfx, squeak(.25, 3100), c("held") - .5, .6)
+    put(sfx, rattle(S["wheel"]["e"] - S["wheel"]["s"] - .3), u("wheel", .2), .5)
+    for k in range(3): put(sfx, sneeze(), c("dust") + .35 + k * .9, .5)
+    for k in range(10): put(sfx, squeak(.1, 2400 + 300 * (k % 3)), c("pair") + .2 + k * .17, .35)
+    for k in range(5): put(sfx, bonk(), u("ball", 1 + k * 1.95), .4)
+    put(sfx, ding(.6) * .4, u("sleep", (S["sleep"]["e"] - S["sleep"]["s"]) * .55), .3)
+    for k in range(14): put(sfx, thunk(.08) * .6, c("teeth") + 1.2 + k * .14, .25)
+elif EP == "cat":
+    for s in segs:   # bubble pop when the translation appears
+        if "bubble" in s: put(sfx, pop(), s["s"] + (s["e"] - s["s"]) * .35, .5)
+    put(sfx, meow(), u("intro", 2.8), .45)
+    put(sfx, meow(.4, 700, 950), u("up", 1.5), .4)
+    put(sfx, trill(), u("hook", 1.2), .4)
+    put(sfx, purr(S["quiver"]["e"] - S["quiver"]["s"]), u("quiver", 0), .35)
+    for k in range(4): put(sfx, whoosh(.5) * .6, u("swish", .5 + k * 1.45), .4)
+    for k in range(int((S["thump"]["e"] - S["thump"]["s"]) / .57)): put(sfx, thunk(.15), u("thump", .3 + k * .57), .5)
+    put(sfx, hiss(), u("puff", .4), .55)
+    put(sfx, meow(.5, 520, 560) * .6, u("tuck", 2.5), .3)
+    put(sfx, purr(S["wrap"]["e"] - S["wrap"]["s"] + 1.2), u("wrap", 1.2), .4)
 # --- voice + duck + mix ---
 with wave.open(f"{D}/voice.wav") as w:
     v = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768; vr = w.getframerate()

@@ -21,7 +21,7 @@
 <script type="module">
   // ?ep=hamster loads the hamster myths episode; default is the snake scene
   const ep = new URLSearchParams(location.search).get('ep');
-  import(ep === 'hamster' ? './hamster.js' : './scene3d.js');
+  import({ hamster: './hamster.js', cat: './cat.js' }[ep] || './scene3d.js');
 </script>
 </body>
 </html>

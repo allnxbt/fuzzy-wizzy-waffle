@@ -1,0 +1,11 @@
+[
+ {"id": "intro",  "text": "Your cat talks with its tail all day long. Here's the translation."},
+ {"id": "up",     "bubble": "Hi! I missed you!",        "text": "Tail straight up? That's a happy hello. Your cat is glad to see you."},
+ {"id": "hook",   "bubble": "Wanna play?",              "text": "A little hook at the tip, like a question mark? It's curious, and in the mood to play."},
+ {"id": "quiver", "bubble": "Best. Day. Ever.",          "text": "Tail up and quivering? That's pure excitement. Usually right before dinner."},
+ {"id": "swish",  "bubble": "Target locked...",         "text": "A slow swish, side to side? It's focused. Hunting a toy, or maybe your toes."},
+ {"id": "thump",  "bubble": "Stop. Right. Now.",        "text": "Fast thumping or lashing? That's annoyed. Time to back off."},
+ {"id": "puff",   "bubble": "I'm HUGE. Go away!",       "text": "Puffed up like a bottle brush? That's fear. It's trying to look bigger."},
+ {"id": "tuck",   "bubble": "I don't feel safe...",      "text": "Tucked under the body? Nervous, or not feeling well. Give it space, and keep an eye on it."},
+ {"id": "wrap",   "bubble": "You're my person.",        "text": "And when the tail wraps around your leg? That's a hug. Now you speak cat."}
+]
